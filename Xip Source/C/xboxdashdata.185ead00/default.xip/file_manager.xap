@@ -1,0 +1,1008 @@
+var InSource;
+var InDestination;
+var InSourceRoot;
+var InDestinationRoot;
+
+var RootDirectory;
+var CurSourceDirectory;
+var CurDestinationDirectory;
+
+var CurSourcePath;
+var CurDestinationPath;
+
+var sfmScroll;
+var sfmButton;
+var sfmSelect;
+
+var dfmScroll;
+var dfmButton;
+var dfmSelect;
+
+var sFileType;
+var dFileType;
+
+function initialize()
+{
+
+	InSource = true;
+	InDestination = false;
+	InSourceRoot = true;
+	InDestinationRoot = true;
+}
+
+function LoadDir()
+{
+	if(bLoadDirSource)
+	{
+		CurSourceDirectory = GetDirectoryContents(CurSourcePath,true);
+		UpdateSourceFileManager();
+	}
+	else
+	{
+		CurDestinationDirectory = GetDirectoryContents(CurDestinationPath,false);
+		UpdateDestinationFileManager();
+	}
+}
+
+function GetDrive(x)
+{
+	if(x == "C") return "Y";
+	if(x == "D") return "B";
+	if(x == "E") return "C";
+	if(x == "F") return "N";
+	if(x == "G") return "O";
+	if(x == "E2") return "R";
+	if(x == "F2") return "P";
+	if(x == "G2") return "Q";
+	if(x == "X") return "S";
+	if(x == "Y") return "V";
+	if(x == "Z") return "W";
+}
+
+function PathEllipsis(x, MaxCharacters)
+{
+	if(x.length() <= MaxCharacters) return x;
+	var arrPath = Split(x, "\\");
+	var nParts = arrPath.length;
+	if(nParts <= 2) return x;
+	var nRemaining = nParts - 3;
+	var nLeft = Math.ceil(nRemaining / 2);
+	var nRight = nRemaining - nLeft;
+	var result;
+	while(true)
+	{
+		var a = arrPath.slice(0, nLeft + 1);
+		var b = arrPath.slice(nParts - nRight - 1, nParts);
+		result = a.join("\\") + "\\...\\" + b.join("\\");
+		if(result.length() <= MaxCharacters) return result;
+		if((nLeft == 0) & (nRight == 0)) return result;
+		if(nLeft > nRight)
+			nLeft = nLeft - 1;
+		else if(nRight > 0)
+			nRight = nRight - 1;
+		else
+			nLeft = nLeft - 1;
+	}
+	return result;
+}
+
+function LoadRootContents()
+{
+	RootDirectory = new Array;
+	RootDirectory[RootDirectory.length] = "C";
+	if(theDiscDrive.discType != "none") RootDirectory[RootDirectory.length] = "D";
+	RootDirectory[RootDirectory.length] = "E";
+	var nPartitions = StringToNumber(GetSavedValue("ExtendedPartitions","Partitions"));
+	if(nPartitions & 16) RootDirectory[RootDirectory.length] = "E2";
+	if(nPartitions & 1) RootDirectory[RootDirectory.length] = "F";
+	if(nPartitions & 4) RootDirectory[RootDirectory.length] = "F2";
+	if(nPartitions & 2) RootDirectory[RootDirectory.length] = "G";
+	if(nPartitions & 8) RootDirectory[RootDirectory.length] = "G2";
+	RootDirectory[RootDirectory.length] = "X";
+	RootDirectory[RootDirectory.length] = "Y";
+	RootDirectory[RootDirectory.length] = "Z";
+	if(InSourceRoot) sFileType = new Array(RootDirectory.length);
+	if(InDestinationRoot) dFileType = new Array(RootDirectory.length);
+}
+
+function GetInternalPath(x)
+{
+	var sPath = x.substr(x.indexOf(":"));
+	var sDrive = x.substr(0,x.indexOf(":"));
+	return GetDrive(sDrive) + sPath;
+}
+
+function GetDirectoryContents(x,bSource)
+{
+	var CurFiles = new Array;
+	var CurDirectoryContents = new Array;
+	var sPath = x.substr(x.indexOf(":"));
+	var sDrive = x.substr(0,x.indexOf(":"));
+	if(bHDDInitialized == false)
+	{
+		if(sDrive.charAt(0) != "C" & sDrive.charAt(0) != "D" & sDrive.charAt(0) != "E")
+		{
+			sLoadDirOwner = "FileManager";
+			bLoadDirSource = bSource;
+			bLoadDir = true;
+			bHDDInitialize = true;
+			return CurDirectoryContents;
+		}
+	}
+	var c = new Folder;
+	c.path = GetDrive(sDrive) + sPath;
+	var tFileType = new Array;
+	CurDirectoryContents[CurDirectoryContents.length] = "..";
+	tFileType[tFileType.length] = "folder";
+	if(c.subFolders.length() > 0)                   //Add folders if any
+	{
+		var Directories = new Array;
+		for(var i = 0; i < c.subFolders.length(); i = i + 1)
+		{
+			Directories[Directories.length] = c.subFolders[i].name;
+		}
+		Directories = Directories.sort();
+		for(var j = 0; j < Directories.length; j = j + 1)
+		{
+			CurDirectoryContents[CurDirectoryContents.length] = Directories[j];
+			tFileType[tFileType.length] = "folder";
+		}
+	}
+	
+	if(c.files.length() > 0)                        //Get files if any
+	{
+		for(var i = 0; i < c.files.length(); i = i + 1)
+		{
+			var ext = "";
+			if(c.files[i].type != "" ) ext = "." + c.files[i].type;
+			CurFiles[CurFiles.length] = c.files[i].name + ext;
+		}
+		CurFiles = CurFiles.sort();
+	}
+	for(var i = 0; i < CurFiles.length; i = i + 1)  //Add files to folders
+	{
+		var tempFile = CurFiles[i];
+		CurDirectoryContents[CurDirectoryContents.length] = tempFile;
+		if(tempFile.lastIndexOf(".") < 0)
+		{
+			tFileType[tFileType.length] = "unk";
+		}
+		else
+		{
+			tFileType[tFileType.length] = tempFile.substr(tempFile.lastIndexOf(".") + 1).toLowerCase();
+		}
+	}
+	if(bSource) sFileType = tFileType; else dFileType = tFileType;
+	return CurDirectoryContents;
+}
+
+function UpdateSourceFileManager()
+{
+	var d = theFileManager.children[0].children[0];
+	if(InSourceRoot)
+	{
+		for(var i = 0; i < 11; i = i + 1)
+		{
+			var n = sfmScroll + i;
+			
+			if(n >= RootDirectory.length)
+			{
+				d.SourceFileNames.children[i].visible = false;
+				d.SourceFileImages.children[i].visible = false;
+			}
+			else
+			{
+				var str;
+				str = RootDirectory[n];
+				d.SourceFileImages.children[i].visible = true;
+				d.SourceFileNames.children[i].visible = true;
+				d.SourceFileNames.children[i].children[0].appearance.material.name = "CellEgg/Partsz";
+				d.SourceFileNames.children[i].children[0].geometry.text = str;
+				d.SourceFileImages.children[i].children[0].appearance.texture.url = "folder.xbx";
+					
+				if(i == sfmButton)
+				{
+					d.SourceFileNames.children[i].children[0].appearance.material.name = "NavType";
+				}
+			}
+		}
+	}
+	else
+	{
+		for(var i = 0; i < 11; i = i + 1)
+		{
+			var n = sfmScroll + i;
+			
+			if(n >= CurSourceDirectory.length)
+			{
+				d.SourceFileNames.children[i].visible = false;
+				d.SourceFileImages.children[i].visible = false;
+			}
+			else
+			{
+				var str;
+				str = CurSourceDirectory[n];
+				d.SourceFileImages.children[i].visible = true;
+				d.SourceFileNames.children[i].visible = true;
+				d.SourceFileNames.children[i].children[0].appearance.material.name = "CellEgg/Partsz";
+				d.SourceFileNames.children[i].children[0].geometry.text = str;
+				if(sFileType[n] == "folder")
+				{
+					d.SourceFileImages.children[i].children[0].appearance.texture.url = "folder.xbx";
+				}
+				else
+				{
+					d.SourceFileImages.children[i].children[0].appearance.texture.url = "file.xbx";
+				}                   
+				if(i == sfmButton)
+				{
+					d.SourceFileNames.children[i].children[0].appearance.material.name = "NavType";
+				}
+				else
+				{
+					d.SourceFileNames.children[i].children[0].appearance.material.name = "CellEgg/Partsz";
+				}
+			}
+		}
+		var sPath = CurSourcePath;
+		if(sPath.length() > 10)
+		{
+			sPath = PathEllipsis(CurSourcePath,25);
+		}
+		d.theSourcePathListing.text = sPath;
+	}
+}
+
+function UpdateDestinationFileManager()
+{
+	var d = theFileManager.children[0].children[0];
+	if(InDestinationRoot)
+	{
+		for(var i = 0; i < 11; i = i + 1)
+		{
+			var n = dfmScroll + i;
+			
+			if(n >= RootDirectory.length)
+			{
+				d.DestinationFileNames.children[i].visible = false;
+				d.DestinationFileImages.children[i].visible = false;
+			}
+			else
+			{
+				var str;
+				str = RootDirectory[n];
+				d.DestinationFileImages.children[i].visible = true;
+				d.DestinationFileNames.children[i].visible = true;
+				d.DestinationFileNames.children[i].children[0].appearance.material.name = "CellEgg/Partsz";
+				d.DestinationFileNames.children[i].children[0].geometry.text = str;
+				d.DestinationFileImages.children[i].children[0].appearance.texture.url = "folder.xbx";
+				
+				if(i == dfmButton)
+				{
+					d.DestinationFileNames.children[i].children[0].appearance.material.name = "NavType";
+				}
+			}
+		}
+	}
+	else
+	{
+		for(var i = 0; i < 11; i = i + 1)
+		{
+			var n = dfmScroll + i;
+			
+			if(n >= CurDestinationDirectory.length)
+			{
+				d.DestinationFileNames.children[i].visible = false;
+				d.DestinationFileImages.children[i].visible = false;
+			}
+			else
+			{
+				var str;
+				str = CurDestinationDirectory[n];
+				d.DestinationFileImages.children[i].visible = true;
+				d.DestinationFileNames.children[i].visible = true;
+				d.DestinationFileNames.children[i].children[0].appearance.material.name = "CellEgg/Partsz";
+				d.DestinationFileNames.children[i].children[0].geometry.text = str;
+				if(dFileType[n] == "folder")
+				{
+					d.DestinationFileImages.children[i].children[0].appearance.texture.url = "folder.xbx";
+				}
+				else
+				{
+					d.DestinationFileImages.children[i].children[0].appearance.texture.url = "file.xbx";
+				}                   
+				if(i == dfmButton)
+				{
+					d.DestinationFileNames.children[i].children[0].appearance.material.name = "NavType";
+				}
+				else
+				{
+					d.DestinationFileNames.children[i].children[0].appearance.material.name = "CellEgg/Partsz";
+				}
+			}
+		}
+		var sPath = CurDestinationPath;
+		if(sPath.length() > 10)
+		{
+			sPath = PathEllipsis(CurDestinationPath,25);
+		}
+		d.theDestinationPathListing.text = sPath;
+	}
+}
+
+function GoBackDirectory()
+{
+	var d = theFileManager.children[0].children[0];
+	if(InSource)
+	{
+		if(CurSourcePath.lastIndexOf("\\") < 0)
+		{
+			sfmScroll = 0;
+			sfmSelect = 0;
+			sfmButton = 0;
+			InSourceRoot = true;
+			LoadRootContents();
+			CurSourceDirectory = RootDirectory;
+			UpdateSourceFileManager();
+			d.theSourcePathListing.text = Translate("Xbox Root");
+		}
+		else
+		{
+			CurSourcePath = CurSourcePath.substr(0, CurSourcePath.lastIndexOf("\\"));
+			CurSourceDirectory = GetDirectoryContents(CurSourcePath,true);
+			UpdateSourceFileManager();
+		}
+	}
+	if(InDestination)
+	{
+		if(CurDestinationPath.lastIndexOf("\\") < 0)
+		{
+			dfmScroll = 0;
+			dfmSelect = 0;
+			dfmButton = 0;
+			InDestinationRoot = true;
+			LoadRootContents();
+			CurDestinationDirectory = RootDirectory;
+			UpdateDestinationFileManager();
+			d.theDestinationPathListing.text = Translate("Xbox Root");
+		}
+		else
+		{
+			CurDestinationPath = CurDestinationPath.substr(0, CurDestinationPath.lastIndexOf("\\"));
+			CurDestinationDirectory = GetDirectoryContents(CurDestinationPath,false);
+			UpdateDestinationFileManager();            
+		}
+	}
+}
+
+function ChangeDirectory(x)
+{
+	if(InSource)
+	{
+		sfmScroll = 0;
+		sfmSelect = 0;
+		sfmButton = 0;
+		if(InSourceRoot)
+		{
+			CurSourcePath = x + ":";
+			InSourceRoot = false;
+		}
+		else
+		{
+			CurSourcePath = CurSourcePath + "\\" + x;
+		}
+		var contents = GetDirectoryContents(CurSourcePath, true);
+
+		if(bLoadDir) return;
+
+		CurSourceDirectory = contents;
+		UpdateSourceFileManager();
+	}
+	else if(InDestination)
+	{
+		dfmScroll = 0;
+		dfmSelect = 0;
+		dfmButton = 0;
+		if(InDestinationRoot)
+		{
+			CurDestinationPath = x + ":";
+			InDestinationRoot = false;
+		}
+		else
+		{
+			CurDestinationPath = CurDestinationPath + "\\" + x;
+		}
+		var contents = GetDirectoryContents(CurDestinationPath,false);
+
+		if(bLoadDir) return;
+
+		CurDestinationDirectory = contents;
+		UpdateDestinationFileManager();
+	}
+}
+
+var CurrentMenuItem;
+
+DEF theFileManager Level
+{
+	archive "file_manager.xip"
+
+	children
+	[
+		Inline
+		{
+			url "file_manager/default.xap"
+
+			function onLoad()
+			{
+				sfmScroll = 0;
+				sfmSelect = 0;
+				sfmButton = 0;
+				dfmScroll = 0;
+				dfmSelect = 0;
+				dfmButton = 0;
+				InSource = true;
+				InDestination = false;
+				InSourceRoot = true;
+				InDestinationRoot = true;
+				var d = theFileManager.children[0].children[0];
+				d.SourcePathListing.SetScale(0.85, 0.85, 0.85);
+				d.DestinationPathListing.SetScale(0.85, 0.85, 0.85);
+				for(var i = 0; i < 11; i = i + 1)
+				{
+					d.SourceFileNames.children[i].SetScale(0.85, 0.85, 0.85);
+					d.DestinationFileNames.children[i].SetScale(0.85, 0.85, 0.85);
+				}
+				d.SourceText.children[0].appearance.material.name = "NavType";
+				d.DestinationText.children[0].appearance.material.name = "HilightedType";
+				LoadRootContents();
+				UpdateSourceFileManager();
+				UpdateDestinationFileManager();
+			}
+
+		}
+	]
+
+	shell Transform
+	{
+		scale 12 12 12
+		translation 100.67 4.819000 -251.870003
+		children
+		[
+			DEF theFileManagerShellWaver Waver
+			{
+				rpm 0.75
+				children
+				[
+					Shape
+					{
+						appearance Appearance
+						{
+							material MaxMaterial { name "InnerWall_01" }
+							texture ImageTexture { alpha true url "cellwall.xbx" }
+						}
+						geometry Mesh { url "Inner_cell-FACES.xm" }
+					}
+					Shape
+					{
+						appearance MaxMaterial { name "InnerWall_02" }
+						geometry Sphere
+					}
+				]
+			}
+		]
+	}
+
+	path DEF theFileManagerViewpoint Viewpoint
+	{
+		fieldOfView 1.287000
+		orientation 0.103700 0.994600 0.006310 -0.122200
+		position 96.940002 4.728000 -248.600006
+		jump false
+	}
+
+	control DEF theFileManagerJoystick Joystick
+	{
+	
+		function OnADown()
+		{
+			theFileManager.children[0].children[0].MU_select_pod_HL.children[0].appearance.material.param = 1;
+			PlaySoundA();
+			if(InSource)
+			{
+				if(InSourceRoot) { ChangeDirectory(RootDirectory[sfmSelect]); }
+				else
+				{
+					if(sFileType[sfmSelect] == "folder")
+					{
+						if(CurSourceDirectory[sfmSelect] == "..")
+						{
+							GoBackDirectory();
+						}
+						else
+						{
+							ChangeDirectory(CurSourceDirectory[sfmSelect]); 
+						}
+					}
+					else if(IsLaunchable(sFileType[sfmSelect])) 
+					{
+						var sPath = CurSourcePath + "\\" + CurSourceDirectory[sfmSelect];
+						if(LeftTrigger & RightTrigger)
+						{
+							SetSavedValue("QuickLaunch","QuickLaunchA",sPath);
+							TellUser(Translate("ASSIGNED_QUICKLAUNCH") + "A","");
+						}
+						else 
+						{
+							ExecuteFile(sPath);
+						}
+					}
+					else { return; }
+				}
+			}
+			if(InDestination)
+			{
+				if(InDestinationRoot) { ChangeDirectory(RootDirectory[dfmSelect]); }
+				else
+				{
+					if(dFileType[dfmSelect] == "folder")
+					{ 
+						if(CurDestinationDirectory[dfmSelect] == "..")
+						{
+							GoBackDirectory();
+						}
+						else
+						{
+							ChangeDirectory(CurDestinationDirectory[dfmSelect]);
+						}
+					}
+					else if(IsLaunchable(dFileType[dfmSelect])) 
+					{
+						var sPath = CurDestinationPath + "\\" + CurDestinationDirectory[dfmSelect];
+						if(LeftTrigger & RightTrigger)
+						{
+							SetSavedValue("QuickLaunch","QuickLaunchA",sPath);
+							TellUser(Translate("ASSIGNED_QUICKLAUNCH") + "A","");
+						}
+						else 
+						{
+							ExecuteFile(sPath);
+						}
+					}
+					else { return; }
+				}
+			}
+		}
+
+		function OnBDown()
+		{
+			PlaySoundB();
+			theFileManager.children[0].children[0].MU_back_pod_HL.children[0].appearance.material.param = 1;
+			if(LeftTrigger & RightTrigger)
+			{
+				if(InSource & IsLaunchable(sFileType[sfmSelect]))
+				{
+					var sPath = CurSourcePath + "\\" + CurSourceDirectory[sfmSelect];
+					SetSavedValue("QuickLaunch","QuickLaunchB",sPath);
+					TellUser(Translate("ASSIGNED_QUICKLAUNCH") + "B","");
+					return;
+				if(InDestination & IsLaunchable(dFileType[dfmSelect]))
+				{
+					var sPath = CurDestinationPath + "\\" + CurDestinationDirectory[dfmSelect];
+					SetSavedValue("QuickLaunch","QuickLaunchB",sPath);
+					TellUser(Translate("ASSIGNED_QUICKLAUNCH") + "B","");
+					return;
+				}                }
+			}
+			if(bBackToSettings)
+			{
+				bBackToSettings = false;
+				theSettingsSubMenuOut.Play();
+				GoToSettings();
+			}
+			else
+			{
+				theGamesMenuOut.Play();
+				theMainMenu.GoBackTo();
+			}
+		}
+
+		function OnXDown()
+		{
+			if(LeftTrigger & RightTrigger)
+			{
+				if(InSource & IsLaunchable(sFileType[sfmSelect]))
+				{
+					PlaySoundA();
+					theFileManager.children[0].children[0].MU_actions_pod_HL.children[0].appearance.material.param = 1;
+					var sPath = CurSourcePath + "\\" + CurSourceDirectory[sfmSelect];
+					SetSavedValue("QuickLaunch","QuickLaunchX",sPath);
+					TellUser(Translate("ASSIGNED_QUICKLAUNCH") + "X","");
+					return;
+				}
+				if(InDestination & IsLaunchable(dFileType[dfmSelect]))
+				{
+					PlaySoundA();
+					theFileManager.children[0].children[0].MU_actions_pod_HL.children[0].appearance.material.param = 1;
+					var sPath = CurDestinationPath + "\\" + CurDestinationDirectory[dfmSelect];
+					SetSavedValue("QuickLaunch","QuickLaunchX",sPath);
+					TellUser(Translate("ASSIGNED_QUICKLAUNCH") + "X","");
+					return;
+				}
+			}
+			if(InSource)
+			{
+				if(InSourceRoot) { return; }
+				else
+				{
+					PlaySoundA();
+					theFileManager.children[0].children[0].MU_actions_pod_HL.children[0].appearance.material.param = 1;
+					CurrentMenuItem = sFileType[sfmSelect];
+					ShowFileManagerFunctions();
+				}                                       
+			}
+		}
+		function OnYDown()
+		{
+			if(LeftTrigger & RightTrigger)
+			{
+				if(InSource & IsLaunchable(sFileType[sfmSelect]))
+				{
+					var sPath = CurSourcePath + "\\" + CurSourceDirectory[sfmSelect];
+					SetSavedValue("QuickLaunch","QuickLaunchY",sPath);
+					TellUser(Translate("ASSIGNED_QUICKLAUNCH") + "Y","");
+					return;
+				if(InDestination & IsLaunchable(dFileType[dfmSelect]))
+				{
+					var sPath = CurDestinationPath + "\\" + CurDestinationDirectory[dfmSelect];
+					SetSavedValue("QuickLaunch","QuickLaunchY",sPath);
+					TellUser(Translate("ASSIGNED_QUICKLAUNCH") + "Y","");
+					return;
+				}                }
+			}
+		}
+		
+		function OnRightDown() { RightTrigger = true; }
+		function OnRightUp() { RightTrigger = false; }
+		function OnLeftDown() { LeftTrigger = true; }
+		function OnLeftUp() { LeftTrigger = false; }
+		
+		function OnMoveRight()
+		{
+			if(InSource)
+			{
+				PlaySoundMenuChange();
+				InSource = false;
+				InDestination = true;
+				var c = theFileManager.children[0].children[0];
+				c.SourceText.children[0].appearance.material.name = "HilightedType";
+				c.DestinationText.children[0].appearance.material.name = "NavType";
+			}
+		}
+	
+		function OnMoveLeft()
+		{
+			if(InDestination)
+			{
+				PlaySoundMenuChange();
+				InSource = true;
+				InDestination = false;
+				var c = theFileManager.children[0].children[0];
+				c.SourceText.children[0].appearance.material.name = "NavType";
+				c.DestinationText.children[0].appearance.material.name = "HilightedType";
+			}
+		}
+	
+		function OnMoveUp()
+		{
+			if(InSource)
+			{
+				if (sfmSelect <= 0) { return; }
+				PlaySoundMenuChange();
+				sfmSelect = sfmSelect - 1;
+				if (sfmButton == 0) { sfmScroll = sfmScroll - 1; }
+				else { sfmButton = sfmButton - 1; }
+				UpdateSourceFileManager();
+			}
+			if(InDestination)
+			{
+				if (dfmSelect <= 0) { return; }
+				PlaySoundMenuChange();
+				dfmSelect = dfmSelect - 1;
+				if (dfmButton == 0) { dfmScroll = dfmScroll - 1; }
+				else { dfmButton = dfmButton - 1; }
+				UpdateDestinationFileManager();
+			}
+		}
+		 
+		function OnMoveDown()
+		{
+			if(InSource)
+			{
+				if(InSourceRoot)
+				{
+					if (sfmSelect >= RootDirectory.length - 1) { return; }
+				}
+				else
+				{
+					if (sfmSelect >= CurSourceDirectory.length - 1) {  return; }
+				}
+				PlaySoundMenuChange();
+				sfmSelect = sfmSelect + 1;
+				if (sfmButton == 8) { sfmScroll = sfmScroll + 1; }
+				else { sfmButton = sfmButton + 1; }
+				UpdateSourceFileManager();
+			}
+			if(InDestination)
+			{
+				if(InDestinationRoot)
+				{
+					if (dfmSelect >= RootDirectory.length - 1) { return; }
+				}
+				else
+				{
+					if (dfmSelect >= CurDestinationDirectory.length - 1) { return; }
+				}
+				PlaySoundMenuChange();
+				dfmSelect = dfmSelect + 1;
+				if (dfmButton == 8) { dfmScroll = dfmScroll + 1; }
+				else { dfmButton = dfmButton + 1; }
+				UpdateDestinationFileManager();
+			}
+		}
+		function OnRightThumbDown()
+		{
+			previousControlType = theFileManagerJoystick;
+			StartControlPanel();
+		}
+		function OnMenu(){OnRightThumbDown();}
+	}
+	
+	function OnActivate()
+	{
+		CurrentViewpoint = theFileManagerViewpoint;
+		var c = theFileManager.children[0].children[0];
+		c.SourceText.children[0].geometry.text = Translate("Source");
+		c.DestinationText.children[0].geometry.text = Translate("Destination");
+		c.theSourcePathListing.text = Translate("Xbox Root");
+		c.theDestinationPathListing.text = Translate("Xbox Root");
+		c.MU_text_actions.children[0].geometry.text = Translate("ACTIONS");
+	}
+	
+	function OnArrival()
+	{
+	}
+}
+
+DEF theFileManagerPanelJoystick Joystick
+{
+	function OnADown()
+	{
+		PlaySoundA();
+		if(nCurManagerButton == 0 & CurSourceDirectory[sfmSelect] != "..") //Copy
+		{
+			if(bInConfirm)
+			{
+				if(nCurFMButton == 0)
+				{
+					if(CurrentMenuItem == "folder")
+					{
+						theConfig.Copy(GetInternalPath(CurSourcePath + "\\" + CurSourceDirectory[sfmSelect]), GetInternalPath(CurDestinationPath + "\\" + CurSourceDirectory[sfmSelect]));
+					}
+					else
+					{
+						theConfig.Copy(GetInternalPath(CurSourcePath + "\\" + CurSourceDirectory[sfmSelect]), GetInternalPath(CurDestinationPath + "\\" + CurSourceDirectory[sfmSelect]));
+					}
+					dfmScroll = 0;
+					dfmSelect = 0;
+					dfmButton = 0;
+					CloseFileManagerFunctions();
+					CurDestinationDirectory = GetDirectoryContents(CurDestinationPath,false);
+					UpdateDestinationFileManager();
+				}
+				else { ShowFileManagerFunctions(); }
+			}
+			else
+			{
+				if(InDestinationRoot) { ShowFileManagerError(); }
+				else { ConfirmFileManager(Translate("Do You Want To Copy:\n") + CurSourcePath + "\\" + CurSourceDirectory[sfmSelect], Translate("To:\n") + CurDestinationPath + "\\" + CurSourceDirectory[sfmSelect] + "?" ); }                      
+			}
+		}
+		if(nCurManagerButton == 1 & CurSourceDirectory[sfmSelect] != "..") //Move
+		{
+			if(bInConfirm)
+			{
+				if(nCurFMButton == 0)
+				{
+					if(CurrentMenuItem == "folder")
+					{
+						theConfig.Move(GetInternalPath(CurSourcePath + "\\" + CurSourceDirectory[sfmSelect]), GetInternalPath(CurDestinationPath + "\\" + CurSourceDirectory[sfmSelect]));
+					}
+					else
+					{
+						theConfig.Move(GetInternalPath(CurSourcePath + "\\" + CurSourceDirectory[sfmSelect]), GetInternalPath(CurDestinationPath + "\\" + CurSourceDirectory[sfmSelect]));
+					}
+					sfmScroll = 0;
+					sfmSelect = 0;
+					sfmButton = 0;
+					dfmScroll = 0;
+					dfmSelect = 0;
+					dfmButton = 0;
+					CloseFileManagerFunctions();
+					CurSourceDirectory = GetDirectoryContents(CurSourcePath,true);
+					UpdateSourceFileManager();
+					CurDestinationDirectory = GetDirectoryContents(CurDestinationPath,false);
+					UpdateDestinationFileManager();
+				}
+				else { ShowFileManagerFunctions(); }
+			}
+			else
+			{
+				if(InDestinationRoot) { ShowFileManagerError(); }
+				else { ConfirmFileManager(Translate("Do You Want To Move:\n") + CurSourcePath + "\\" + CurSourceDirectory[sfmSelect], Translate("To:\n") + CurDestinationPath + "\\" + CurSourceDirectory[sfmSelect] + "?" ); }
+			}
+		}
+		if(nCurManagerButton == 2 & CurSourceDirectory[sfmSelect] != "..") //Delete
+		{
+			if(bInConfirm)
+			{
+				if(nCurFMButton == 0)
+				{
+					if(CurrentMenuItem == "folder")
+					{
+						theConfig.DeleteDir(GetInternalPath(CurSourcePath + "\\" + CurSourceDirectory[sfmSelect]));
+					}
+					else
+					{
+						theConfig.DeleteFile(GetInternalPath(CurSourcePath + "\\" + CurSourceDirectory[sfmSelect]));
+					}
+					sfmScroll = 0;
+					sfmSelect = 0;
+					sfmButton = 0;
+					dfmScroll = 0;
+					dfmSelect = 0;
+					dfmButton = 0;
+					CloseFileManagerFunctions();
+					CurSourceDirectory = GetDirectoryContents(CurSourcePath,true);
+					UpdateSourceFileManager();
+					CurDestinationDirectory = GetDirectoryContents(CurDestinationPath,false);
+					UpdateDestinationFileManager();
+				}
+				else { ShowFileManagerFunctions(); }
+			}
+			else
+			{
+				ConfirmFileManager(Translate("Do You Want To Delete:\n") + CurSourcePath + "\\" + CurSourceDirectory[sfmSelect] + "?", "");
+			}
+		}
+		if(nCurManagerButton == 3 & CurSourceDirectory[sfmSelect] != "..") //Rename
+		{
+			if(bInConfirm)
+			{
+				if(nCurFMButton == 0)
+				{
+					if(CurrentMenuItem == "folder")
+					{
+						theConfig.Move(GetInternalPath(CurSourcePath + "\\" + CurSourceDirectory[sfmSelect]), GetInternalPath(CurSourcePath + "\\" + strKeyboardEdit));
+					}
+					else
+					{
+						theConfig.Move(GetInternalPath(CurSourcePath + "\\" + CurSourceDirectory[sfmSelect]), GetInternalPath(CurSourcePath + "\\" + strKeyboardEdit));
+					}
+					CloseFileManagerFunctions();
+					CurSourceDirectory = GetDirectoryContents(CurSourcePath,true);
+					UpdateSourceFileManager();
+					CurDestinationDirectory = GetDirectoryContents(CurDestinationPath,false);
+					UpdateDestinationFileManager();
+				}
+				else { ShowFileManagerFunctions(); }
+			}
+			else
+			{
+				goToKeyboard = true;
+				renameText = Translate("Rename");
+				renameEdit = CurSourceDirectory[sfmSelect];
+				renameDone = "";
+				renameCancel = "";
+				CloseFileManagerFunctions();
+			}
+		}
+		if(nCurManagerButton == 4)
+		{
+			if(bInConfirm)
+			{
+				if(nCurFMButton == 0)
+				{
+					theConfig.CreateDir(GetInternalPath(CurSourcePath + "\\" + strKeyboardEdit));
+					CloseFileManagerFunctions();
+					CurSourceDirectory = GetDirectoryContents(CurSourcePath,true);
+					UpdateSourceFileManager();
+					CurDestinationDirectory = GetDirectoryContents(CurDestinationPath,false);
+					UpdateDestinationFileManager();
+				}
+				else { ShowFileManagerFunctions(); }
+			}
+			else
+			{
+				goToKeyboard = true;
+				renameText = Translate("Create Directory");
+				renameEdit = "";
+				renameDone = "";
+				renameCancel = "";
+				CloseFileManagerFunctions();
+			}
+		}   
+	}
+	function OnBDown()
+	{
+		PlaySoundB();
+		if(bInConfirm) { ShowFileManagerFunctions(); }
+		else
+		{
+			if(inError)
+			{
+				inError = false;
+				ShowFileManagerFunctions();
+			}
+			else { CloseFileManagerFunctions(); }
+		}
+	}
+
+	function OnMoveRight()
+	{
+		if(bInConfirm)
+		{
+			if(nCurFMButton == 1) { return; }
+			else
+			{
+				nCurFMButton = 1;
+				PlaySoundMenuChange();
+			}
+			UpdateFileManagerButtonHighlight();
+		}
+	}
+	
+	function OnMoveLeft()
+	{
+		if(bInConfirm)
+		{
+			if(nCurFMButton == 0) { return; }
+			else
+			{
+				nCurFMButton = 0;
+				PlaySoundMenuChange();
+			}
+			UpdateFileManagerButtonHighlight();
+		}
+	}
+	
+	function OnMoveUp()
+	{
+		if(bInConfirm) { return; }
+		else
+		{
+			if(nCurManagerButton == 0) { return; }
+			else
+			{
+				nCurManagerButton = nCurManagerButton - 1;
+				PlaySoundMenuChange();
+			}
+			UpdateFileManagerFunctionsMenu();
+		}
+	}
+	
+	function OnMoveDown()
+	{
+		if(bInConfirm) { return; }
+		else
+		{
+			if(nCurManagerButton >= nManagerButtonCount) { return; }
+			else
+			{
+				nCurManagerButton = nCurManagerButton + 1;
+				PlaySoundMenuChange();
+			}
+			UpdateFileManagerFunctionsMenu();
+		}
+	}
+}

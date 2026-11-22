@@ -68,12 +68,15 @@ void patch_drive_init(void)
 	}
 }
 
-// The first XAPI access to an extended partition makes the storage stack do
-// its deferred initialization.  FTP root listings already prove that these
-// exact probes can absorb that delay on a worker without stalling the UI.
+// The first XAPI access to a cache or extended partition makes the storage
+// stack do its deferred initialization.  Probe X:/Y:/Z: first, followed by
+// F:/G:/F2:/G2:, so the readiness flag covers every deferred browser drive.
 static DWORD STDCALL warm_extended_partitions(void* unused)
 {
 	(void)unused;
+	GetFileAttributesA("S:\\"); // HDD0 partition 3 (scene X:)
+	GetFileAttributesA("V:\\"); // HDD0 partition 4 (scene Y:)
+	GetFileAttributesA("W:\\"); // HDD0 partition 5 (scene Z:)
 	GetFileAttributesA("N:\\"); // HDD0 partition 6 (scene F:)
 	GetFileAttributesA("O:\\"); // HDD0 partition 7 (scene G:)
 	GetFileAttributesA("P:\\"); // HDD1 partition 6 (scene F2:)

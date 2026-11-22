@@ -248,6 +248,10 @@ function BuildSSList()
 	configValues[i] = "ShowInSettings-Skins";
 	configSelect[i] = "toggleTF()";
 	i = i + 1;
+	configList[i] = "File Manager:";
+	configValues[i] = "ShowInSettings-FileManager";
+	configSelect[i] = "toggleTF()";
+	i = i + 1;
 	configList[i] = "UIX Update:";
 	configValues[i] = "ShowInSettings-UIXUpdate";
 	configSelect[i] = "toggleTF()";
@@ -532,19 +536,29 @@ function togglePorts()
 
 function PathEllipsis(x)
 {
-	var sPath, arrPath, center, a, b, c; 
-	sPath = x;
-	c = sPath.length();
-	while(c > MaxCharacters)
+	if(x.length() <= MaxCharacters) return x;
+	var arrPath = Split(x, "\\");
+	var nParts = arrPath.length;
+	if(nParts <= 2) return x;
+	var nRemaining = nParts - 3;
+	var nLeft = Math.ceil(nRemaining / 2);
+	var nRight = nRemaining - nLeft;
+	var result;
+	while(true)
 	{
-		arrPath = Split(sPath,"\\");
-		center = Math.ceil(arrPath.length / 2);
-		a = arrPath.slice(0,center - 1);
-		b = arrPath.slice(center,arrPath.length);
-		sPath = a.join("\\") + "\\" + b.join("\\");
-		c = sPath.length();
+		var a = arrPath.slice(0, nLeft + 1);
+		var b = arrPath.slice(nParts - nRight - 1, nParts);
+		result = a.join("\\") + "\\...\\" + b.join("\\");
+		if(result.length() <= MaxCharacters) return result;
+		if((nLeft == 0) & (nRight == 0)) return result;
+		if(nLeft > nRight)
+			nLeft = nLeft - 1;
+		else if(nRight > 0)
+			nRight = nRight - 1;
+		else
+			nLeft = nLeft - 1;
 	}
-	return a.join("\\") + "\\...\\" + b.join("\\");
+	return result;
 }
 
 function configKeyb()
@@ -1103,6 +1117,7 @@ DEF theConfigPanel Level
 			previousControlType = theConfigMenuJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 	
 	function OnActivate()

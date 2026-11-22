@@ -184,6 +184,9 @@ supported retail XBE before making changes.
   relay and NTP work off the XAP caller thread.
 - Added cache clearing for X, Y, Z, and `E:\CACHE`; the dashboard's locked
   `LocalCache00.bin` is intentionally retained and does not count as failure.
+- `Move` and `Copy` now support files and complete directory trees across
+  mapped partitions. Recursive `DeleteDir` replaces the former empty-directory
+  `RemoveDir`, while `DeleteFile` remains separate for safety.
 - Expanded live texture and mesh tracking and restored retail archive paths
   when skin overrides are removed.
 - Improved Info Panel show/hide ownership across the stock menu, REZN8 menu,

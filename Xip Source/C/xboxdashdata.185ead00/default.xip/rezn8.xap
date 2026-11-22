@@ -297,6 +297,7 @@ DEF theREZN8Menu Level
 			previousControlType = theREZN8Joy;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 		function OnMoveUp()
 		{
 			if(( bHDMenuVisible0 ) | ( InHDLevel2 )) { REZN8HDDMoveUp(); }
@@ -388,11 +389,13 @@ DEF theREZN8Menu Level
 	{
 		UpdateOrbText();
 		CurrentViewpoint = theREZN8Viewpoint;
+		InMainLevel = true;
 	}
 	
 	function OnDeactivate()
 	{
 		SetInfoPanelRequested(false);
+		InMainLevel = false;
 	}
 	
 	function OnArrival()
@@ -717,8 +720,12 @@ function ChangeDirectory(x)
 	{
 		arrMenuPaths[nCurHDMenuItem0] = arrMenuPaths[nCurHDMenuItem0] + "\\" + x;
 	}
-	TempTitleList = GetDirectoryContents(arrMenuPaths[nCurHDMenuItem0]);
-	if(TempTitleList.length >= 0) UpdateTrackList();
+	var contents = GetDirectoryContents(arrMenuPaths[nCurHDMenuItem0]);
+	
+	if(bLoadDir) return;
+
+	TempTitleList = contents;
+	UpdateTrackList();
 }
 
 function GoBackDirectory()
@@ -751,12 +758,13 @@ function GetDirectoryContents(x)
 	var sDrive = x.substr(0,x.indexOf(":"));
 	if(bHDDInitialized == false)
 	{
-		if(sDrive.charAt(0) == "F" | sDrive.charAt(0) == "G")
+		if(sDrive.charAt(0) != "C" & sDrive.charAt(0) != "D" & sDrive.charAt(0) != "E")
 		{
+			sLoadDirOwner = "REZN8";
 			sDirectory = x;
 			bLoadDir = true;
 			bHDDInitialize = true;
-			return;
+			return CurDirectoryContents;
 		}
 	}
 	var c = new Folder;
@@ -766,12 +774,17 @@ function GetDirectoryContents(x)
 	sFileType[sFileType.length] = "folder";
 	if(c.subFolders.length() > 0)                   //Add folders if any
 	{
+		var Directories = new Array;
 		for(var i = 0; i < c.subFolders.length(); i = i + 1)
 		{
-			CurDirectoryContents[CurDirectoryContents.length] = c.subFolders[i].name;
+			Directories[Directories.length] = c.subFolders[i].name;
+		}
+		Directories = Directories.sort();
+		for(var j = 0; j < Directories.length; j = j + 1)
+		{
+			CurDirectoryContents[CurDirectoryContents.length] = Directories[j];
 			sFileType[sFileType.length] = "folder";
 		}
-		CurDirectoryContents = CurDirectoryContents.sort();
 	}
 	
 	if(c.files.length() > 0)                        //Get files if any
@@ -815,21 +828,31 @@ function GetDrive(x)
 	if(x == "Z") return "W";
 }
 
-function PathEllipsis(x,MaxCharacters)
+function PathEllipsis(x, MaxCharacters)
 {
-	var sPath, arrPath, center, a, b, c; 
-	sPath = x;
-	c = sPath.length();
-	while(c > MaxCharacters)
+	if(x.length() <= MaxCharacters) return x;
+	var arrPath = Split(x, "\\");
+	var nParts = arrPath.length;
+	if(nParts <= 2) return x;
+	var nRemaining = nParts - 3;
+	var nLeft = Math.ceil(nRemaining / 2);
+	var nRight = nRemaining - nLeft;
+	var result;
+	while(true)
 	{
-		arrPath = Split(sPath,"\\");
-		center = Math.ceil(arrPath.length / 2);
-		a = arrPath.slice(0,center - 1);
-		b = arrPath.slice(center,arrPath.length);
-		sPath = a.join("\\") + "\\" + b.join("\\");
-		c = sPath.length();
+		var a = arrPath.slice(0, nLeft + 1);
+		var b = arrPath.slice(nParts - nRight - 1, nParts);
+		result = a.join("\\") + "\\...\\" + b.join("\\");
+		if(result.length() <= MaxCharacters) return result;
+		if((nLeft == 0) & (nRight == 0)) return result;
+		if(nLeft > nRight)
+			nLeft = nLeft - 1;
+		else if(nRight > 0)
+			nRight = nRight - 1;
+		else
+			nLeft = nLeft - 1;
 	}
-	return a.join("\\") + "\\...\\" + b.join("\\");
+	return result;
 }
 /////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////

@@ -338,6 +338,7 @@ DEF theAccountSelectionLevel Level
 			previousControlType = theAccountSelectionJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()

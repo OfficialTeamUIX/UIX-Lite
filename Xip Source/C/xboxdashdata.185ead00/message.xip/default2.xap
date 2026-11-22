@@ -1,0 +1,728 @@
+DEF Camera01 Viewpoint
+{
+	fieldOfView 0.602400
+	orientation 0.000000 -1.000000 0.000000 -0.003534
+	position 0.424700 0.000000 6.052000
+	description "Camera01"
+}
+DEF Camera01_0 Viewpoint
+{
+	fieldOfView 0.602400
+	orientation 0.000000 -1.000000 0.000000 -0.003534
+	position 0.424700 -0.012960 6.052000
+	description "Camera01_0"
+}
+
+DEF theWholePanel Group
+{
+	children
+	[
+		Transform
+		{
+		//  translation -3.75 2.4 0
+			translation -3.85 2.6 0
+			scale 0.87 0.87 0.87
+			children
+			[
+				DEF MessagePanel Transform
+				{
+					fade 0.25
+					rotation 0 0 1 1.5
+					children
+					[
+						Transform
+						{
+							translation 3.75 -2.4 0
+							children
+							[
+
+								DEF Group01 Transform
+								{
+									children 
+									[
+										DEF message_support_01 Transform
+										{
+											children 
+											[
+												Shape
+												{
+													appearance Appearance
+													{
+														material MaxMaterial
+														{
+															name "FlatSurfaces"
+														}
+													}
+													geometry DEF message_support_01-FACES Mesh { url "message_support_01-FACES.xm" }
+												}
+												DEF message_panel_support_02 Transform
+												{
+													children 
+													[
+														Shape
+														{
+															appearance Appearance
+															{
+																material MaxMaterial
+																{
+																	name "FlatSurfaces"
+																}
+															}
+															geometry DEF message_panel_support_02-FACES Mesh { url "message_panel_support_02-FACES.xm" }
+														}
+													]
+													rotation -0.716300 0.000000 0.697800 -3.142000
+													translation 3.408000 0.000000 -5.734000
+												}
+											]
+											rotation -0.581700 -0.575000 0.575300 -4.188000
+											scale 0.158600 0.158600 0.158600
+											scaleOrientation 0.989600 0.133800 0.052880 -0.345300
+											translation -1.166000 0.516800 4.695000
+										}
+										DEF message_metapanel_back Transform
+										{
+											children 
+											[
+												Shape
+												{
+													appearance Appearance
+													{
+														material MaxMaterial
+														{
+															name "PanelBacking_01"
+														}
+														texture ImageTexture
+														{
+															url "panel8.xbx"
+															alpha true
+														}
+													}
+													geometry DEF message_metapanel_back-FACES Mesh { url "message_metapanel_back-FACES.xm" }
+												}
+											]
+											rotation -0.005328 0.702400 0.711800 -3.136000
+											scale 0.123700 0.123700 0.123700
+											scaleOrientation -0.247400 -0.912400 -0.326100 -0.127900
+											translation -0.281600 2.766000 4.768000
+										}
+										DEF Rectangle01 Transform
+										{
+											children 
+											[
+												Shape
+												{
+													appearance Appearance
+													{
+														material MaxMaterial
+														{
+															name "Material #1336"
+														}
+													}
+													geometry DEF Rectangle01-FACES Mesh { url "Rectangle01-FACES.xm" }
+												}
+											]
+											rotation -1.000000 0.000000 0.000000 -1.571000
+											translation 1.179000 -0.374900 4.822000
+										}
+										DEF message_panel_graphics Transform
+										{
+											children
+											[
+												DEF message_metapanel Transform
+												{
+													children 
+													[
+														Shape
+														{
+															appearance Appearance
+															{
+																material MaxMaterial
+																{
+																	name "FlatSurfaces"
+																}
+															}
+															geometry DEF message_metapanel-FACES Mesh { url "message_metapanel-FACES.xm" }
+														}
+														DEF message_tube Transform
+														{
+															children 
+															[
+																Shape
+																{
+																	appearance Appearance
+																	{
+																		material MaxMaterial
+																		{
+																			name "Tubes"
+																		}
+																	}
+																	geometry DEF message_tube-FACES Mesh { url "message_tube-FACES.xm" }
+																}
+															]
+															rotation 0.013180 -0.999900 -0.000170 -3.140000
+															scale 10.280000 10.280000 10.280000
+															scaleOrientation -0.665500 -0.219900 0.713300 -0.762200
+															translation 1.692000 -1.533000 0.352900
+														}
+														DEF message_tube_0 Transform
+														{
+															children 
+															[
+																Shape
+																{
+																	appearance Appearance
+																	{
+																		material MaxMaterial
+																		{
+																			name "Tubes"
+																		}
+																	}
+																	geometry DEF message_tube_0-FACES Mesh { url "message_tube_0-FACES.xm" }
+																}
+															]
+															rotation 0.013180 -0.999900 -0.000170 -3.140000
+															scale 10.280000 10.280000 10.280000
+															scaleOrientation -0.665500 -0.219900 0.713300 -0.762200
+															translation 3.310000 -1.467000 -1.813000
+														}
+														DEF message_Text01 Transform
+														{
+															children 
+															[
+																Transform
+																{
+																	rotation 1 0 0 -1.571
+																	children
+																	[
+																		Shape
+																		{
+																			appearance Appearance
+																			{
+																				material MaxMaterial
+																				{
+																					name "CellEgg/Partsz"
+																				}
+																			}
+																			geometry DEF MessageText1 Text { font "Body" justify middle width 13 }
+																		}
+																	]
+																}
+															]
+															rotation -0.000271 1.000000 0.000089 -1.581000
+															scale 1.65 1.65 1.65
+															scaleOrientation -0.453300 0.861000 0.230700 -0.208100
+															//translation 1.892000 0.143700 13.340000
+															translation 6.4 0.177200 14.1
+														}
+														DEF message_Text02 Transform
+														{
+															children 
+															[
+																Transform
+																{
+																	rotation 1 0 0 -1.571
+																	children
+																	[
+																		Shape
+																		{
+																			appearance Appearance
+																			{
+																				material MaxMaterial
+																				{
+																					name "CellEgg/Partsz"
+																				}
+																			}
+																			geometry DEF MessageText2 Text { font "Body" justify middle width 13 }
+																		}
+																	]
+																}
+															]
+															rotation -0.000271 1.000000 0.000089 -1.581000
+															scale 1.65 1.65 1.65
+															scaleOrientation -0.453300 0.861000 0.230700 -0.208100
+															//translation 1.892000 0.143700 13.340000
+															translation 4.4 0.177200 14.1
+														}
+														DEF message_Text03 Transform
+														{
+															children 
+															[
+																Transform
+																{
+																	rotation 1 0 0 -1.571
+																	children
+																	[
+																		Shape
+																		{
+																			appearance Appearance
+																			{
+																				material MaxMaterial
+																				{
+																					name "CellEgg/Partsz"
+																				}
+																			}
+																			geometry DEF MessageText3 Text { font "Body" justify middle width 13 }
+																		}
+																	]
+																}
+															]
+															rotation -0.000271 1.000000 0.000089 -1.581000
+															scale 1.65 1.65 1.65
+															scaleOrientation -0.453300 0.861000 0.230700 -0.208100
+															//translation 1.892000 0.143700 13.340000
+															translation 2.4 0.177200 14.1
+														}
+														DEF message_Text04 Transform
+														{
+															children 
+															[
+																Transform
+																{
+																	rotation 1 0 0 -1.571
+																	children
+																	[
+																		Shape
+																		{
+																			appearance Appearance
+																			{
+																				material MaxMaterial
+																				{
+																					name "CellEgg/Partsz"
+																				}
+																			}
+																			geometry DEF MessageText4 Text { font "Body" justify middle width 13 }
+																		}
+																	]
+																}
+															]
+															rotation -0.000271 1.000000 0.000089 -1.581000
+															scale 1.65 1.65 1.65
+															scaleOrientation -0.453300 0.861000 0.230700 -0.208100
+															//translation 1.892000 0.143700 13.340000
+															translation 0.4 0.177200 14.1
+														}
+														DEF message_Text05 Transform
+														{
+															children 
+															[
+																Transform
+																{
+																	rotation 1 0 0 -1.571
+																	children
+																	[
+																		Shape
+																		{
+																			appearance Appearance
+																			{
+																				material MaxMaterial
+																				{
+																					name "CellEgg/Partsz"
+																				}
+																			}
+																			geometry DEF MessageText5 Text { font "Body" justify middle width 13 }
+																		}
+																	]
+																}
+															]
+															rotation -0.000271 1.000000 0.000089 -1.581000
+															scale 1.65 1.65 1.65
+															scaleOrientation -0.453300 0.861000 0.230700 -0.208100
+															//translation 1.892000 0.143700 13.340000
+															translation -1.6 0.177200 14.1
+														}
+														DEF button_yes Transform
+														{
+															children 
+															[
+																Shape
+																{
+																	appearance Appearance
+																	{
+																		material MaxMaterial
+																		{
+																			name "GameHilite"
+																		}
+																		texture ImageTexture
+																		{
+																			url "GameHilite_01.bmp"
+																		}
+																	}
+																	geometry DEF button_yes-FACES Mesh { url "button_yes-FACES.xm" }
+																}
+																DEF text_yes Transform
+																{
+																	children 
+																	[
+																		Shape
+																		{
+																			appearance Appearance
+																			{
+																				material MaxMaterial
+																				{
+																					name "NavType"
+																				}
+																				texture ImageTexture
+																				{
+																					url "GameHilite_01.bmp"
+																				}
+																			}
+																			geometry Text { font "Heading" justify "middle" text "YES" }
+																		}
+																	]
+																	rotation 1 0 0 -1.571
+																	translation -0.026630 0.491000 0.143500
+																	scale 0.5 0.5 0.5
+																}
+															]
+															rotation -0.013230 0.999800 -0.013000 -1.581000
+															scale 2.482000 2.482000 2.482000
+															scaleOrientation -0.026410 -0.321500 0.946500 -0.264100
+															translation -6.874000 -0.379200 10.990000
+														}
+														DEF button_no Transform
+														{
+															children 
+															[
+																Shape
+																{
+																	appearance Appearance
+																	{
+																		material MaxMaterial
+																		{
+																			name "GameHilite"
+																		}
+																		texture ImageTexture
+																		{
+																			url "GameHilite_01.bmp"
+																		}
+																	}
+																	geometry USE button_yes-FACES
+																}
+																DEF text_no Transform
+																{
+																	children 
+																	[
+																		Shape
+																		{
+																			appearance Appearance
+																			{
+																				material MaxMaterial
+																				{
+																					name "NavType"
+																				}
+																			}
+																			geometry Text { font "Heading" justify "middle" text "NO" }
+																		}
+																	]
+																	rotation 1 0 0 -1.571
+																	scale 0.5 0.5 0.5
+																	translation 0.004117 0.491000 0.142700
+																}
+															]
+															rotation -0.013230 0.999800 -0.013000 -1.581000
+															scale 2.482000 2.482000 2.482000
+															scaleOrientation -0.028350 -0.305000 0.951900 -0.296800
+															translation -6.932000 -0.365400 16.770000
+														}
+														DEF button_center Transform
+														{
+															children 
+															[
+																Shape
+																{
+																	appearance Appearance
+																	{
+																		material MaxMaterial
+																		{
+																			name "GameHilite"
+																		}
+																		texture ImageTexture
+																		{
+																			url "menu_hilight.xbx"
+																		}
+																	}
+																	geometry DEF button_center-FACES Mesh { url "button_center-FACES.xm" }
+																}
+																DEF text_center Transform
+																{
+																	children 
+																	[
+																		Shape
+																		{
+																			appearance Appearance
+																			{
+																				material MaxMaterial
+																				{
+																					name "Material #133"
+																				}
+																			}
+																			geometry Text { font "Heading" justify "middle" text "OK" }
+																		}
+																	]
+																	rotation 1 0 0 -1.571
+																	scale 0.5 0.5 0.5
+																	translation 0.004117 0.494400 0.142700
+																}
+															]
+															rotation -0.013230 0.999800 -0.013000 -1.581000
+															scale 2.482000 2.482000 2.482000
+															scaleOrientation -0.028350 -0.305000 0.951900 -0.296800
+															translation -6.908000 -0.391100 13.900000
+														}
+														DEF slider_slot Transform
+														{
+															children 
+															[
+																Shape
+																{
+																	appearance Appearance
+																	{
+																		material MaxMaterial
+																		{
+																			name "FlatSurfaces"
+																		}
+																	}
+																	geometry DEF slider_slot-FACES Mesh { url "slider_slot-FACES.xm" }
+																}
+															]
+															rotation -0.000275 1.000000 0.000087 -1.564000
+															scale 1.282000 1.282000 1.282000
+															scaleOrientation 0.994700 -0.102100 -0.010510 -0.759200
+															translation 6.574000 -0.254200 17.260000
+														}
+														DEF text_frame Transform
+														{
+															children 
+															[
+																Shape
+																{
+																	appearance Appearance
+																	{
+																		material MaxMaterial
+																		{
+																			name "FlatSurfaces"
+																		}
+																	}
+																	geometry DEF text_frame-FACES Mesh { url "text_frame-FACES.xm" }
+																}
+															]
+															rotation -0.000275 1.000000 0.000087 -1.564000
+															scale 1.282000 1.282000 1.282000
+															scaleOrientation 0.994700 -0.102100 -0.010510 -0.759200
+															translation 17.690001 -0.202500 17.120001
+														}
+													]
+													rotation -0.008565 0.999900 0.009258 -1.571000
+													translation 2.804000 0.695800 -28.230000
+												}
+											]
+											rotation -0.005328 0.702400 0.711800 -3.136000
+											scale 0.123700 0.123700 0.123700
+											scaleOrientation -0.247400 -0.912400 -0.326100 -0.127900
+											translation -0.281600 2.766000 4.768000
+										}
+										DEF message_clip Transform
+										{
+											children 
+											[
+												Shape
+												{
+													appearance Appearance
+													{
+														material MaxMaterial
+														{
+															name "FlatSurfaces"
+														}
+													}
+													geometry DEF message_clip-FACES Mesh { url "message_clip-FACES.xm" }
+												}
+											]
+											rotation 0.853700 0.518600 -0.048420 -1.952000
+											scale 0.146000 0.146000 0.146000
+											scaleOrientation 0.666300 -0.713400 0.217100 -0.586000
+											translation -2.764000 2.081000 2.804000
+										}
+										DEF message_clip01 Transform
+										{
+											children 
+											[
+												Shape
+												{
+													appearance Appearance
+													{
+														material MaxMaterial
+														{
+															name "FlatSurfaces"
+														}
+													}
+													geometry DEF message_clip01-FACES Mesh { url "message_clip01-FACES.xm" }
+												}
+											]
+											rotation 0.250200 0.837900 -0.485200 -1.441000
+											scale 0.146000 0.146000 0.146000
+											scaleOrientation -0.564000 -0.079930 -0.821900 -0.918700
+											translation -2.916000 1.060000 3.458000
+										}
+										DEF message_tube_02 Transform
+										{
+											children 
+											[
+												Shape
+												{
+													appearance Appearance
+													{
+														material MaxMaterial
+														{
+															name "Tubes"
+														}
+													}
+													geometry DEF message_tube_02-FACES Mesh { url "message_tube_02-FACES.xm" }
+												}
+											]
+											rotation -0.000826 -0.705600 0.708700 -3.138000
+											scale 0.411500 0.411500 0.411500
+											scaleOrientation -0.705300 -0.677300 -0.209500 -0.148900
+											translation -5.481000 -0.496800 3.921000
+										}
+									]
+									translation 0.221400 -0.012970 -4.688000
+								}
+								DEF slider Transform
+								{
+									children 
+									[
+										Shape
+										{
+											appearance Appearance
+											{
+												material MaxMaterial
+												{
+													name "Material #10822"
+												}
+												texture ImageTexture
+												{
+													url "status_gauge.xbx"
+												}
+											}
+											geometry DEF slider-FACES Mesh { url "slider-FACES.xm" }
+										}
+									]
+									rotation -1.000000 0.000000 0.000000 -1.571000
+									translation 1.373000 -1.581000 -0.040380
+								}
+								DEF Sound_2_arm01_outer01 Transform
+								{
+									children 
+									[
+										Shape
+										{
+											appearance Appearance
+											{
+												material MaxMaterial
+												{
+													name "Cell_Light/LegSkin"
+												}
+											}
+											geometry DEF Sound_2_arm01_outer01-FACES Mesh { url "Sound_2_arm01_outer01-FACES.xm" }
+										}
+									]
+									rotation -0.828500 0.486300 0.277600 -1.342000
+									scale 0.118800 0.080300 0.089930
+									scaleOrientation 0.151700 -0.952100 0.265500 -0.436100
+									translation -2.281000 1.822000 -1.730000
+								}
+								DEF Sound_2_arm01_inner01 Transform
+								{
+									children 
+									[
+										Shape
+										{
+											appearance Appearance
+											{
+												material MaxMaterial
+												{
+													name "FlatSrfc/PodParts"
+												}
+											}
+											geometry DEF Sound_2_arm01_inner01-FACES Mesh { url "Sound_2_arm01_inner01-FACES.xm" }
+										}
+									]
+									rotation -0.837800 0.478000 0.263900 -1.327000
+									scale 0.103300 0.069820 0.078200
+									scaleOrientation 0.150600 -0.941300 0.302200 -0.413700
+									translation -2.278000 1.843000 -1.639000
+								}
+								DEF Sound_2_arm01_outer Transform
+								{
+									children 
+									[
+										Shape
+										{
+											appearance Appearance
+											{
+												material MaxMaterial
+												{
+													name "Cell_Light/LegSkin"
+												}
+											}
+											geometry DEF Sound_2_arm01_outer-FACES Mesh { url "Sound_2_arm01_outer-FACES.xm" }
+										}
+									]
+									rotation 0.350700 -0.455500 -0.818300 -1.381000
+									scale 0.118800 0.080300 0.089930
+									scaleOrientation 0.151700 -0.952100 0.265500 -0.436100
+									translation -1.853000 1.010000 -0.273200
+								}
+								DEF Sound_2_arm01_inner Transform
+								{
+									children 
+									[
+										Shape
+										{
+											appearance Appearance
+											{
+												material MaxMaterial
+												{
+													name "FlatSrfc/PodParts"
+												}
+											}
+											geometry DEF Sound_2_arm01_inner-FACES Mesh { url "Sound_2_arm01_inner-FACES.xm" }
+										}
+									]
+									rotation 0.355500 -0.467200 -0.809500 -1.401000
+									scale 0.103300 0.069820 0.078200
+									scaleOrientation 0.150600 -0.941300 0.302200 -0.413700
+									translation -1.774000 0.960300 -0.264200
+								}
+				
+							]
+						}
+
+					]
+				}
+		/*
+		DEF slider Transform
+		{
+			children 
+			[
+				Shape
+				{
+					appearance Appearance
+					{
+						material Material
+						{
+							diffuseColor 0.525500 0.431400 0.031370
+						}
+					}
+					geometry DEF slider-FACES Mesh { url "slider-FACES.xm" }
+				}
+			]
+			rotation -1.000000 0.000000 0.000000 -1.571000
+			translation 1.373000 -1.581000 -0.040380
+		}
+		*/
+			]
+		}
+	]
+}

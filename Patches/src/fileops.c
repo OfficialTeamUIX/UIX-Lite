@@ -71,6 +71,183 @@ static void w2a(const WCHAR* w, char* out, int cap)
 	out[i] = 0;
 }
 
+static int is_dot_name(const char* name)
+{
+	return name[0] == '.' && (!name[1] || (name[1] == '.' && !name[2]));
+}
+
+static int append_child(char* path, int capacity, const char* name)
+{
+	int n = 0;
+	while (path[n]) n++;
+	if (n && path[n - 1] != '\\')
+	{
+		if (n >= capacity - 1) return 0;
+		path[n++] = '\\';
+	}
+	for (int i = 0; name[i]; i++)
+	{
+		if (n >= capacity - 1) return 0;
+		path[n++] = name[i];
+	}
+	path[n] = 0;
+	return 1;
+}
+
+static int make_child_path(const char* root, const char* name, char* out, int capacity)
+{
+	int i = 0;
+	for (; root[i] && i < capacity - 1; i++) out[i] = root[i];
+	out[i] = 0;
+	return !root[i] && append_child(out, capacity, name);
+}
+
+static int same_path_char(int a, int b)
+{
+	if (a == '/') a = '\\';
+	if (b == '/') b = '\\';
+	if (a >= 'a' && a <= 'z') a -= 'a' - 'A';
+	if (b >= 'a' && b <= 'z') b -= 'a' - 'A';
+	return a == b;
+}
+
+static int paths_equal(const char* a, const char* b)
+{
+	int an = 0, bn = 0;
+	while (a[an]) an++;
+	while (b[bn]) bn++;
+	while (an && (a[an - 1] == '\\' || a[an - 1] == '/')) an--;
+	while (bn && (b[bn - 1] == '\\' || b[bn - 1] == '/')) bn--;
+	if (an != bn) return 0;
+	for (int i = 0; i < an; i++)
+		if (!same_path_char(a[i], b[i])) return 0;
+	return 1;
+}
+
+static int path_is_inside(const char* parent, const char* child)
+{
+	int n = 0;
+	while (parent[n]) n++;
+	while (n && (parent[n - 1] == '\\' || parent[n - 1] == '/')) n--;
+	for (int i = 0; i < n; i++)
+		if (!child[i] || !same_path_char(parent[i], child[i])) return 0;
+	return child[n] == '\\' || child[n] == '/';
+}
+
+static int delete_tree(const char* root)
+{
+	DWORD attributes = GetFileAttributesA(root);
+	if (attributes == INVALID_FILE_ATTRIBUTES) return 0;
+	if (!(attributes & FILE_ATTRIBUTE_DIRECTORY))
+	{
+		SetFileAttributesA(root, FILE_ATTRIBUTE_NORMAL);
+		return DeleteFileA(root) ? 1 : 0;
+	}
+	char pattern[260];
+	if (!make_child_path(root, "*", pattern, sizeof(pattern))) return 0;
+	WIN32_FIND_DATAA data;
+	HANDLE find = FindFirstFileA(pattern, &data);
+	if (find != INVALID_HANDLE_VALUE)
+	{
+		int ok = 1;
+		do
+		{
+			if (is_dot_name(data.cFileName)) continue;
+			char child[260];
+			if (!make_child_path(root, data.cFileName, child, sizeof(child))
+				|| !delete_tree(child)) ok = 0;
+		} while (FindNextFileA(find, &data));
+		NtClose(find);
+		if (!ok) return 0;
+	}
+	SetFileAttributesA(root, FILE_ATTRIBUTE_NORMAL);
+	return RemoveDirectoryA(root) ? 1 : 0;
+}
+
+static void ensure_file_cache(void)
+{
+	static int cacheSet;
+	if (!cacheSet)
+	{
+		XSetFileCacheSize(4 * 1024 * 1024);
+		cacheSet = 1;
+	}
+}
+
+static int copy_one_file(const char* src, const char* dst)
+{
+	if (paths_equal(src, dst)) return 0;
+	ensure_file_cache();
+	HANDLE input = CreateFileA(src, GENERIC_READ, FILE_SHARE_READ, 0,
+	                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+	if (input == INVALID_HANDLE_VALUE) return 0;
+	void* output = crt_fopen(dst, "wb", SH_DENYNO);
+	int ok = output != 0;
+	char* buffer = ok ? (char*)dash_malloc(32 * 1024) : 0;
+	if (!buffer) ok = 0;
+	while (ok)
+	{
+		DWORD got = 0;
+		if (!ReadFile(input, buffer, 32 * 1024, &got, 0)) { ok = 0; break; }
+		if (!got) break;
+		if (crt_fwrite(buffer, 1, got, output) != got) { ok = 0; break; }
+	}
+	if (buffer) dash_free(buffer);
+	if (output && crt_fclose(output) != 0) ok = 0;
+	CloseHandle(input);
+	if (!ok) DeleteFileA(dst);
+	else
+	{
+		DWORD attributes = GetFileAttributesA(src);
+		if (attributes != INVALID_FILE_ATTRIBUTES)
+			SetFileAttributesA(dst, attributes & ~FILE_ATTRIBUTE_DIRECTORY);
+	}
+	return ok;
+}
+
+static int copy_tree(const char* src, const char* dst)
+{
+	DWORD attributes = GetFileAttributesA(src);
+	if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY)
+		|| GetFileAttributesA(dst) != INVALID_FILE_ATTRIBUTES
+		|| path_is_inside(src, dst) || !CreateDirectoryA(dst, 0)) return 0;
+	char pattern[260];
+	if (!make_child_path(src, "*", pattern, sizeof(pattern)))
+	{
+		RemoveDirectoryA(dst);
+		return 0;
+	}
+	WIN32_FIND_DATAA data;
+	HANDLE find = FindFirstFileA(pattern, &data);
+	int ok = 1;
+	if (find != INVALID_HANDLE_VALUE)
+	{
+		do
+		{
+			if (is_dot_name(data.cFileName)) continue;
+			char sourceChild[260], destinationChild[260];
+			if (!make_child_path(src, data.cFileName, sourceChild, sizeof(sourceChild))
+				|| !make_child_path(dst, data.cFileName, destinationChild, sizeof(destinationChild)))
+			{
+				ok = 0;
+				break;
+			}
+			if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+				ok = copy_tree(sourceChild, destinationChild);
+			else
+				ok = copy_one_file(sourceChild, destinationChild);
+		} while (ok && FindNextFileA(find, &data));
+		NtClose(find);
+	}
+	if (!ok)
+	{
+		delete_tree(dst);
+		return 0;
+	}
+	SetFileAttributesA(dst, attributes);
+	return 1;
+}
+
 // theConfig.GetXbeTitleID(path): the 8-hex TitleID from a title's default.xbe,
 // e.g. "4D530064" (the UDATA folder name), or "" if it can't be read.
 void* THISCALL Config_GetXbeTitleID(void* pThis, const WCHAR* wpath)
@@ -159,8 +336,8 @@ int THISCALL Config_DeleteFile(void* pThis, const WCHAR* wpath)
 }
 
 // Directory helpers use the dashboard's Win32-compatible file API. CreateDir
-// creates one directory (not missing parents); RemoveDir only removes an empty
-// directory. Both are exposed to XAP as boolean/int results.
+// creates one directory (not missing parents); DeleteDir recursively removes a
+// directory tree. Both are exposed to XAP as boolean/int results.
 int THISCALL Config_CreateDir(void* pThis, const WCHAR* wpath)
 {
 	(void)pThis;
@@ -169,12 +346,15 @@ int THISCALL Config_CreateDir(void* pThis, const WCHAR* wpath)
 	return CreateDirectoryA(path, 0) ? 1 : 0;
 }
 
-int THISCALL Config_RemoveDir(void* pThis, const WCHAR* wpath)
+int THISCALL Config_DeleteDir(void* pThis, const WCHAR* wpath)
 {
 	(void)pThis;
 	char path[260];
 	w2a(wpath, path, sizeof(path));
-	return RemoveDirectoryA(path) ? 1 : 0;
+	DWORD attributes = GetFileAttributesA(path);
+	if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY))
+		return 0;
+	return delete_tree(path);
 }
 
 static int section_name_is(const BYTE* header, DWORD headerSize, DWORD base,
@@ -272,8 +452,10 @@ void* THISCALL Config_ExportXbeTitleImage(void* pThis, void** args, int count)
 	return make_bool_object(ok);
 }
 
-// Generic two-string adapters return proper XAP numeric booleans.
-void* THISCALL Config_MoveFile(void* pThis, void** args, int count)
+// Move uses the native metadata rename when possible. Across partitions it
+// copies the file or complete directory tree, then deletes the source only
+// after a successful copy. Generic adapters return XAP numeric booleans.
+void* THISCALL Config_Move(void* pThis, void** args, int count)
 {
 	(void)pThis;
 	const WCHAR *wsrc, *wdst;
@@ -282,55 +464,40 @@ void* THISCALL Config_MoveFile(void* pThis, void** args, int count)
 	char src[260], dst[260];
 	w2a(wsrc, src, sizeof(src));
 	w2a(wdst, dst, sizeof(dst));
-	return make_bool_object(MoveFileExA(src, dst, MOVEFILE_REPLACE_EXISTING) ? 1 : 0);
+	if (paths_equal(src, dst)) return make_bool_object(1);
+	if (MoveFileExA(src, dst, MOVEFILE_REPLACE_EXISTING))
+		return make_bool_object(1);
+	DWORD attributes = GetFileAttributesA(src);
+	if (attributes == INVALID_FILE_ATTRIBUTES)
+		return make_bool_object(0);
+	if (attributes & FILE_ATTRIBUTE_DIRECTORY)
+	{
+		if (!copy_tree(src, dst)) return make_bool_object(0);
+		return make_bool_object(delete_tree(src));
+	}
+	if (!copy_one_file(src, dst)) return make_bool_object(0);
+	SetFileAttributesA(src, FILE_ATTRIBUTE_NORMAL);
+	return make_bool_object(DeleteFileA(src) ? 1 : 0);
 }
 
-// theConfig.CopyFile(src, dst): copy the bytes across. There's no CopyFile in
-// this XBE, so we read (ReadFile) and write (CRT stdio, the only writer here).
-void* THISCALL Config_CopyFile(void* pThis, void** args, int count)
+// theConfig.Copy(src, dst): copy a file or a complete directory tree. Files
+// use ReadFile plus CRT stdio because this XBE has no plain WriteFile.
+void* THISCALL Config_Copy(void* pThis, void** args, int count)
 {
 	(void)pThis;
-	int succeeded = 0;
 	const WCHAR *wsrc, *wdst;
 	if (!get_two_string_args(args, count, &wsrc, &wdst))
 		return make_bool_object(0);
-	static int cacheSet;
-	if (!cacheSet) // large writes need a bigger file cache than the tiny default
-	{
-		XSetFileCacheSize(4 * 1024 * 1024);
-		cacheSet = 1;
-	}
-
 	char src[260], dst[260];
 	w2a(wsrc, src, sizeof(src));
 	w2a(wdst, dst, sizeof(dst));
 
-	HANDLE h = CreateFileA(src, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-	if (h == INVALID_HANDLE_VALUE)
+	DWORD attributes = GetFileAttributesA(src);
+	if (attributes == INVALID_FILE_ATTRIBUTES)
 		return make_bool_object(0);
-	void* f = crt_fopen(dst, "wb", SH_DENYNO);
-	if (f)
-	{
-		char* buf = (char*)dash_malloc(32 * 1024);
-		if (buf)
-		{
-			int ok = 1;
-			for (;;)
-			{
-				DWORD got = 0;
-				if (!ReadFile(h, buf, 32 * 1024, &got, 0)) { ok = 0; break; }
-				if (!got) break;
-				if (crt_fwrite(buf, 1, got, f) != got) { ok = 0; break; }
-			}
-			succeeded = ok;
-			dash_free(buf);
-		}
-		crt_fclose(f);
-	}
-	CloseHandle(h);
-	if (!succeeded)
-		DeleteFileA(dst); // never leave a partial copy looking successful
-	return make_bool_object(succeeded);
+	if (attributes & FILE_ATTRIBUTE_DIRECTORY)
+		return make_bool_object(copy_tree(src, dst));
+	return make_bool_object(copy_one_file(src, dst));
 }
 
 // theConfig.CreateTitleMeta(path, titleName): create/replace a small text

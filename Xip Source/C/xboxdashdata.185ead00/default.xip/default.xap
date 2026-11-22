@@ -315,6 +315,7 @@ DEF theDiscDrive DiscDrive
 {
 	function OnDiscRemoved()
 	{
+		RefreshDiscDriveRoots();
 		if (theDVDPlayerInline.visible)
 		{
 			bShowDVDStopBackground = false;
@@ -358,16 +359,6 @@ DEF theDiscDrive DiscDrive
 				c.UpdateMusicMetaData();
 			}
 		}
-		else if(theLauncherInline.visible)
-		{
-			var c = theLauncherInline.children[0];
-			if(c.bInBrowser & c.bInRoot) 
-			{
-				c.LoadRootContents();
-				c.TempTitleList = c.RootDirectory;
-				c.UpdateTrackList();
-			}
-		}
 		else
 		{
 			var strYesFunction = strMessageYesFunction;
@@ -380,6 +371,7 @@ DEF theDiscDrive DiscDrive
 	
 	function OnDiscInserted()
 	{
+		RefreshDiscDriveRoots();
 		var a = GetSavedBooleanValue("default","AutoLaunchMedia");
 		if(a == true)
 		{
@@ -406,19 +398,42 @@ DEF theDiscDrive DiscDrive
 			}
 			AskQuestion(stra,"AutoLaunch()","",1);
 		}
-		if(theLauncherInline.visible)
-		{
-			var c = theLauncherInline.children[0];
-			if(c.bInBrowser & c.bInRoot) 
-			{
-				c.LoadRootContents();
-				c.TempTitleList = c.RootDirectory;
-				c.UpdateTrackList();
-			}
-		}
 	}
 }
 
+function RefreshDiscDriveRoots()
+{
+	if(theLauncherInline.visible)
+	{
+		var launcher = theLauncherInline.children[0];
+		if(launcher.bInBrowser & launcher.bInRoot)
+		{
+			launcher.LoadRootContents();
+			launcher.TempTitleList = launcher.RootDirectory;
+			launcher.UpdateTrackList();
+		}
+	}
+
+	if(theREZN8Inline.visible)
+	{
+		var rezn8 = theREZN8Inline.children[0];
+		if(rezn8.bInBrowser & rezn8.bInRoot)
+		{
+			rezn8.LoadRootContents();
+			rezn8.TempTitleList = rezn8.RootDirectory;
+			rezn8.UpdateTrackList();
+		}
+	}
+
+	if(theFileManagerInline.visible)
+	{
+		var files = theFileManagerInline.children[0];
+		files.LoadRootContents();
+		if(files.InSourceRoot) files.UpdateSourceFileManager();
+		if(files.InDestinationRoot) files.UpdateDestinationFileManager();
+	}
+}
+	
 function AutoLaunch()
 {
 	if(theDiscDrive.discType == "Audio")
@@ -772,6 +787,25 @@ function GoToREZN8()
 	if(g_theMainMenuLoaded) theMainMenu.children[0].children[0].theMainMenuLevel.SetAlpha(0.01);
 	if( theREZN8Inline.visible ) { theREZN8Inline.children[0].theREZN8Menu.GoTo(); }
 	else { theREZN8Inline.visible = true; }
+}
+
+////////////////////////////////////////////////////////////////////////////
+
+DEF theFileManagerInline Inline
+{
+	visible false
+	url "file_manager.xap"
+	function onLoad() { theFileManagerInline.children[0].theFileManager.GoTo(); }
+}
+
+function GoToFileManager()
+{
+	theSettingsMenuIn.Play();
+	if(theFileManagerInline.visible) { theFileManagerInline.children[0].theFileManager.GoTo(); }
+	else
+	{
+		theFileManagerInline.visible = true;
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////
@@ -1968,6 +2002,7 @@ DEF theMainMenu Level
 			previousControlType = joy;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 		function OnBlackDown()
 		{
 			bUseREZN8Menu = true;
@@ -2015,10 +2050,7 @@ DEF theMainMenu Level
 		nTime = 0.1;
 		if(bBackgroundMusicPending) TryStartBackgroundMusic();
 		var Moving = theMainMenu.children[0].children[0].theMainMenuLevel.moving;
-		if(theConfig.ExtendedPartitionsInitialized())
-		{
-			bHDDInitialized = true;
-		}
+
 		if(bNetworkReady == false & (theConfig.GetIPAddress() != "0.0.0.0") & bInfoPanelLoaded)
 		{
 			bNetworkReady = true;
@@ -2072,60 +2104,69 @@ DEF theMainMenu Level
 		}
 		else if(bHDDInitializing)
 		{
-			if(bPartitionScanCompleted == false)
+			if(theConfig.ExtendedPartitionsInitialized() == false)
 			{
-				ScanPartitions();
+				nTime = 0.1;
 			}
-			else if(bRefreshCache)
-			{
-				bRefreshCache = false;
-				theLauncherInline.children[0].RefreshTitleList();
-			}
-			else if(bExecuteFile)
-			{
-				if (theConfig.NtFileExists(launchPath + "\\" + launchXbe)) 
-				{
-					theMainMenu.children[0].children[0].theMainMenuLevel.alpha = 0;
-					theLaunchGameLevel.GoTo();
-				}
-				else {Reload();}
-				bExecuteFile = false;
-			}
-			else if(bLaunchItem)
+			else 
 			{
 				bHDDInitialized = true;
-				if(bUseREZN8Menu)
+				if(bPartitionScanCompleted == false)
 				{
-					theREZN8Inline.children[0].LaunchItem(sLocation,sFolder);
+					ScanPartitions();
 				}
-				else
+				else if(bRefreshCache)
 				{
-					theLauncherInline.children[0].LaunchItem(sLocation,sFolder);
+					bRefreshCache = false;
+					theLauncherInline.children[0].RefreshTitleList();
 				}
-				bLaunchItem = false;
+				else if(bExecuteFile)
+				{
+					if (theConfig.NtFileExists(launchPath + "\\" + launchXbe)) 
+					{
+						theMainMenu.children[0].children[0].theMainMenuLevel.alpha = 0;
+						theLaunchGameLevel.GoTo();
+					}
+					else {Reload();}
+					bExecuteFile = false;
+				}
+				else if(bLaunchItem)
+				{
+					if(bUseREZN8Menu)
+					{
+						theREZN8Inline.children[0].LaunchItem(sLocation,sFolder);
+					}
+					else
+					{
+						theLauncherInline.children[0].LaunchItem(sLocation,sFolder);
+					}
+					bLaunchItem = false;
+				}
+				else if(bLoadDir)
+				{
+					if(sLoadDirOwner == "REZN8")
+					{
+						theREZN8Inline.children[0].LoadDir();
+					}
+					else if(sLoadDirOwner == "FileManager")
+					{
+						theFileManagerInline.children[0].LoadDir();
+					}
+					else if(sLoadDirOwner == "Launcher")
+					{
+						theLauncherInline.children[0].LoadDir();
+					}
+					bLoadDir = false;
+					sLoadDirOwner = "";
+				}
+				else if(bAddMissingUdata)
+				{
+					theUIXConfigInline.children[0].AddMissingUdata();
+					bAddMissingUdata = false;
+				}
+				bHDDInitializing = false;
+				CloseMessage();
 			}
-			else if(bLoadDir)
-			{
-				bHDDInitialized = true;
-				if (bUseREZN8Menu)
-				{
-					theREZN8Inline.children[0].LoadDir();
-				}
-				else
-				{
-					theLauncherInline.children[0].LoadDir();
-				}
-				bLoadDir = false;
-			}
-			else if(bAddMissingUdata)
-			{
-				bHDDInitialized = true;
-				theUIXConfigInline.children[0].AddMissingUdata();
-				bAddMissingUdata = false;
-			}
-			bHDDInitializing = false;
-			bHDDInitialized = true;
-			CloseMessage();
 		}
 		else if(bPartitionScanCompleted == false)
 		{
@@ -2284,6 +2325,8 @@ var bInfoPanelRequested;
 var bUseREZN8Menu;
 var bControlPanelControlsLoaded;
 var bBackgroundMusicPending;
+var sLoadDirOwner;
+var bLoadDirSource;
 
 // Discord Presence
 var bPresenceEnabled;
@@ -2297,6 +2340,7 @@ var ShowLauncherInSettings;
 var ShowConfigInSettings;
 var ShowSkinsInSettings;
 var ShowUIXUpdateInSettings;
+var ShowFileManagerInSettings;
 var ShowRebootInSettings;
 var ShowShutdownInSettings;
 
@@ -2304,7 +2348,7 @@ var CurrentGameBoardAltViewpoint;
 
 function initialize()
 {
-	sBuildDate = "261113"; //Date of commit YYMMDD
+	sBuildDate = "261122"; //Date of commit YYMMDD
 	bLaunchItem = false;
 	bExecuteFile = false;
 	bLoadDir = false;
@@ -2346,6 +2390,8 @@ function initialize()
 	bInfoPanelLoaded = false;
 	bInfoPanelRequested = false;
 	bBackgroundMusicPending = false;
+	bLoadDirSource = true;
+	sLoadDirOwner = "";
 	BGMst = 0;
 	BGMtr = 0;
 	vCurAlbum = "";
@@ -2401,6 +2447,7 @@ function initialize()
 	ShowLauncherInSettings = GetSavedBooleanValue("ShowInSettings","Launcher");
 	ShowConfigInSettings = GetSavedBooleanValue("ShowInSettings","Configuration");
 	ShowSkinsInSettings = GetSavedBooleanValue("ShowInSettings","Skins");
+	ShowFileManagerInSettings = GetSavedBooleanValue("ShowInSettings","FileManager");
 	ShowUIXUpdateInSettings = GetSavedBooleanValue("ShowInSettings","UIXUpdate");
 	ShowRebootInSettings = GetSavedBooleanValue("ShowInSettings","Reboot");
 	ShowShutdownInSettings = GetSavedBooleanValue("ShowInSettings","Shutdown");
@@ -2818,6 +2865,172 @@ DEF theInfoPanel Layer
 	]
 }
 
+// File Manager Layer Functions ////////////////////////////////////////////
+var nCurManagerButton;
+var nManagerButtonCount;
+var nCurFMButton;
+var nFmDefaultButton;
+var nFMButtonCount;
+var bInConfirm;
+var rename;
+var renameText;
+var renameEdit;
+var renameDone;
+var renameCancel;
+var goToKeyboard;
+var inError;
+var create;
+
+DEF theFileManagerLayer Layer
+{
+	fade 0.25
+	transparency 1
+	viewpoint Viewpoint
+	{
+		fieldOfView 0.602400
+		orientation 0.000000 -1.000000 0.000000 -0.003534
+		position 0.424700 0.000000 6.052000
+	}
+	children
+	[
+		Transform
+		{
+			children
+			[
+				DEF theFileManagerLayerInline Inline
+				{
+					preload true
+					url "message/default2.xap"
+
+					function onLoad()
+					{
+						var c = children[0];
+						c.button_yes.visible = false;
+						c.button_no.visible = false;
+						c.button_center.visible = false;
+						c.slider_slot.visible = false;
+						c.slider.visible = false;
+					}
+				}
+			]
+		}
+	]
+}
+
+function ShowFileManagerFunctions()
+{
+	bInConfirm = false;
+	goToKeyboard = false;
+	var c = theFileManagerLayerInline.children[0];
+	c.MessagePanel.SetRotation(0, 0, 1, 0);
+	c.MessagePanel.SetAlpha(1);
+	c.button_yes.visible = false;
+	c.button_no.visible = false;
+	c.button_center.visible = false;
+	c.slider_slot.visible = false;
+	c.slider.visible = false;
+	c.MessageText1.text = "Copy";
+	c.MessageText2.text = "Move";
+	c.MessageText3.text = "Delete";
+	c.MessageText4.text = "Rename";
+	c.MessageText5.text = "New Folder";
+	if(rename) { nCurManagerButton = 3; }
+	else if(create) { nCurManagerButton = 4; }
+	else  { nCurManagerButton = 0; }
+	nManagerButtonCount = 4;
+	UpdateFileManagerFunctionsMenu();
+	if (g_bPanelDisplayed == false) { theFileManagerInline.children[0].theFileManagerPanelJoystick.isBound = true; }
+	theFileManagerLayer.transparency = 0.25;
+	g_bPanelDisplayed = true;
+}
+
+function UpdateFileManagerButtonHighlight()
+{
+	var c = theFileManagerLayerInline.children[0];
+	if (nCurFMButton == 0)
+	{
+		c.button_yes.children[0].appearance.material.name = "GameHilite";
+		c.text_yes.children[0].appearance.material.name = "Material #133";
+		
+		c.button_no.children[0].appearance.material.name = "FlatSurfaces";
+		c.text_no.children[0].appearance.material.name = "NavType";
+	}
+	else
+	{
+		c.button_yes.children[0].appearance.material.name = "FlatSurfaces";
+		c.text_yes.children[0].appearance.material.name = "NavType";
+		
+		c.button_no.children[0].appearance.material.name = "GameHilite";
+		c.text_no.children[0].appearance.material.name = "Material #133";
+	}
+}
+
+function ConfirmFileManager( x, y )
+{
+	bInConfirm = true;
+	rename = false;
+	create = false;
+	var c = theFileManagerLayerInline.children[0];
+	var text1 = x;
+	var text2 = y;
+	c.button_yes.visible = true;
+	c.button_no.visible = true;
+	c.message_Text01.children[0].children[0].appearance.material.name = "CellEgg/Partsz";
+	c.MessageText1.text = text1 + "\n" + text2;
+	c.MessageText2.text = "";
+	c.MessageText3.text = "";
+	c.MessageText4.text = "";
+	c.MessageText5.text = "";
+	nCurFMButton = 1;
+	nFMButtonCount = 2;
+	UpdateFileManagerButtonHighlight();
+}
+
+function ShowFileManagerError()
+{
+	inError = true;
+	var c = theFileManagerLayerInline.children[0];
+	c.message_Text02.children[0].children[0].appearance.material.name = "CellEgg/Partsz";
+	c.MessageText1.text = "";
+	c.MessageText2.text = "You Must Select A Destination Folder";
+	c.MessageText3.text = "";
+	c.MessageText4.text = "";
+	c.MessageText5.text = "";
+}
+
+function CloseFileManagerFunctions()
+{
+	if (g_bPanelDisplayed == false) { return; }
+	var c = theFileManagerLayerInline.children[0];
+	c.MessagePanel.SetRotation(0, 0, 1, 1.5);
+	c.MessagePanel.SetAlpha(0.0);
+	theFileManagerPanelJoystick.isBound = false;
+	theFileManagerLayer.transparency = 1;
+	g_bPanelDisplayed = false;
+	if(goToKeyboard)
+	{
+		if(nCurManagerButton == 3) { rename = true; }
+		else { create = true; }
+		ShowKeyboard( renameText, renameEdit, renameDone, renameCancel);
+	}
+}
+
+function UpdateFileManagerFunctionsMenu()
+{
+	var c = theFileManagerLayerInline.children[0];
+	c.message_Text01.children[0].children[0].appearance.material.name = "NavType";
+	c.message_Text02.children[0].children[0].appearance.material.name = "NavType";
+	c.message_Text03.children[0].children[0].appearance.material.name = "NavType";
+	c.message_Text04.children[0].children[0].appearance.material.name = "NavType";
+	c.message_Text05.children[0].children[0].appearance.material.name = "NavType";
+	
+	if(nCurManagerButton == 0) { c.message_Text01.children[0].children[0].appearance.material.name = "RedType"; }
+	else if(nCurManagerButton == 1) { c.message_Text02.children[0].children[0].appearance.material.name = "RedType"; }
+	else if(nCurManagerButton == 2) { c.message_Text03.children[0].children[0].appearance.material.name = "RedType"; }
+	else if(nCurManagerButton == 3) { c.message_Text04.children[0].children[0].appearance.material.name = "RedType"; }
+	else if(nCurManagerButton == 4) { c.message_Text05.children[0].children[0].appearance.material.name = "RedType"; }
+}
+
 // Audio PLayer /////////////////////////////////////////////////////////////
 
 DEF theControlPanelControlsInline Inline
@@ -3009,6 +3222,16 @@ function CloseKeyboard()
 	{
 		theControlPanelInline.children[0].theControlPanelDisplay.visible = true;
 		theControlPanelInline.children[0].theDropDownPanels.visible = true;
+	}
+	if(rename)
+	{
+		ShowFileManagerFunctions();
+		ConfirmFileManager( "Rename:\n" + renameEdit, "To:\n" + strKeyboardEdit);
+	}
+	if(create)
+	{
+		ShowFileManagerFunctions();
+		ConfirmFileManager( "Create Folder:\n" + strKeyboardEdit, "");
 	}
 }
 
@@ -4218,6 +4441,7 @@ function EnsureConfigDefaults()
 	EnsureDefaultBoolean("ShowInSettings","Launcher",false);
 	EnsureDefaultBoolean("ShowInSettings","Configuration",true);
 	EnsureDefaultBoolean("ShowInSettings","Skins",true);
+	EnsureDefaultBoolean("ShowInSettings","FileManager",true);
 	EnsureDefaultBoolean("ShowInSettings","UIXUpdate",false);
 	EnsureDefaultBoolean("ShowInSettings","Reboot",true);
 	EnsureDefaultBoolean("ShowInSettings","Shutdown",true);

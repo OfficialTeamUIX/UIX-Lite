@@ -464,6 +464,7 @@ DEF theLiveTodayLevel Level
 			previousControlType = theLiveTodayJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()

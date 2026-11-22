@@ -139,6 +139,7 @@ function LoadBGMeshValues()
 	var SkinFile = new Settings;
 	var CurrentSkin = GetSavedValue("default","CurrentSkin");
 	var sPath = GetSkinConfigPath(CurrentSkin);
+	
 	SkinFile.file = sPath;
 	SkinFile.section = "BGMesh";
 	
@@ -150,7 +151,10 @@ function LoadBGMeshValues()
 	var y = SkinFile.GetValue("BGMesh2-rpm");
 	var z = SkinFile.GetValue("BGMesh3-rpm");
 	
-	if((x == "") | (y == "") | (z == "")) { x = 2; y = 2; z = 2; }
+	if(x == "") x = 2;
+	if(y == "") y = 2;
+	if(z == "") z = 2;
+	if(DNAAlpha == "") DNAAlpha = ".01";
 	
 	theDNA1.children[0].rpm = x;
 	theDNA3.children[0].rpm = y;

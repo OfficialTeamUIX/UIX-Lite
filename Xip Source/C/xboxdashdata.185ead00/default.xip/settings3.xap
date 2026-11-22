@@ -852,6 +852,7 @@ DEF theSetClockMenu Level
 			previousControlType = theSetClockJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -1189,6 +1190,7 @@ DEF theSetTimezoneMenu Level
 			previousControlType = theSetTimezoneJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -1748,6 +1750,7 @@ DEF theChooseClockMenu Level
 			previousControlType = theChooseClockMenuJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -2501,6 +2504,7 @@ DEF theSetPanelMenu Level
 			previousControlType = thePanelJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -2751,6 +2755,7 @@ DEF theSetPCMenu Level
 			previousControlType = theSetPCMenuJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -3103,6 +3108,7 @@ DEF theSetLanguageMenu Level
 			previousControlType = theSetLanguageMenuJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -3402,6 +3408,7 @@ DEF theSetModeMenu Level
 			previousControlType = theSetModeMenuJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -3552,6 +3559,13 @@ function StartSettingsMenu()
 		sSettingsMenu[index] = Translate("Skins");
 		index = index + 1;
 	}
+	
+	if(ShowSkinsInSettings)
+	{
+		sSettingsMenu[index] = Translate("File Manager");
+		index = index + 1;
+	}
+	
 	sSettingsMenu[index] = theTranslator.Translate("CLOCK");
 	index = index + 1;
 	sSettingsMenu[index] = theTranslator.Translate("LANGUAGE");
@@ -3693,6 +3707,10 @@ function MenuIcon()
 	{
 		ShowIcon(c.UIXIcon);
 	}   
+	else if (sSettingsElements[nCurSettingsMenuItem] == Translate("File Manager"))
+	{
+		ShowIcon(c.ConsoleIcon);
+	}   
 	else if (sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("CLOCK"))
 	{
 		UpdateClockHands();
@@ -3759,26 +3777,30 @@ function UpdateRootMeta()
 	{ 
 		metaString = Translate("Manage Saved Games"); 
 	}
-	if(sSettingsElements[nCurSettingsMenuItem] == Translate("Music")) 
+	else if(sSettingsElements[nCurSettingsMenuItem] == Translate("Music")) 
 	{ 
 		metaString = Translate("Play Your Music"); 
 	}
-	if(sSettingsElements[nCurSettingsMenuItem] == Translate("Insignia") | 
+	else if(sSettingsElements[nCurSettingsMenuItem] == Translate("Insignia") | 
 	   sSettingsElements[nCurSettingsMenuItem] == Translate("XONLINE")) 
 	{ 
 		metaString = Translate("Play Online"); 
 	}
-	if(sSettingsElements[nCurSettingsMenuItem] == Translate("Launcher")) 
+	else if(sSettingsElements[nCurSettingsMenuItem] == Translate("Launcher")) 
 	{ 
 		metaString = Translate("Launch a Title"); 
 	}
-	if(sSettingsElements[nCurSettingsMenuItem] == Translate("Configuration")) 
+	else if(sSettingsElements[nCurSettingsMenuItem] == Translate("Configuration")) 
 	{ 
 		metaString = Translate("Configure UIX Settings"); 
 	}
-	if(sSettingsElements[nCurSettingsMenuItem] == Translate("Skins"))
+	else if(sSettingsElements[nCurSettingsMenuItem] == Translate("Skins"))
 	{
 		metaString = Translate("Skin Settings");
+	}
+	else if(sSettingsElements[nCurSettingsMenuItem] == Translate("File Manager"))
+	{
+		metaString = Translate("Manage your files");
 	}
 	else if(sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("CLOCK"))
 	{
@@ -4088,6 +4110,12 @@ DEF theSettingsMenu Level
 				strCurMenu = "SKINS";
 				GoToSkins();
 			}
+			else if (sSettingsElements[nCurSettingsMenuItem] == Translate("File Manager"))
+			{
+				strCurMenu = "FILEMANAGER";
+				bBackToSettings = true;
+				GoToFileManager();
+			}
 			else if (sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("CLOCK"))
 			{
 				strCurMenu = "CLOCK";
@@ -4290,6 +4318,7 @@ DEF theSettingsMenu Level
 			previousControlType = theSettingsJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()

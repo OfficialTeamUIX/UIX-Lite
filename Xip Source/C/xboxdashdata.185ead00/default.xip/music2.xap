@@ -450,6 +450,7 @@ DEF theMusicCopyMenu Level
 			previousControlType = theMusicCopyJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -2201,6 +2202,7 @@ DEF theMusicPlayMenu Level
 			previousControlType = theMusicPlayJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -2542,6 +2544,7 @@ DEF theMusicMenu Level
 			previousControlType = theMusicJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()

@@ -17,10 +17,10 @@ extern void* THISCALL Config_GetXbeTitleID(void* pThis, const WCHAR* szPath);
 extern void* THISCALL Config_GetXbeTitleName(void* pThis, const WCHAR* szPath);
 extern int THISCALL Config_DeleteFile(void* pThis, const WCHAR* szPath);
 extern int THISCALL Config_CreateDir(void* pThis, const WCHAR* szPath);
-extern int THISCALL Config_RemoveDir(void* pThis, const WCHAR* szPath);
+extern int THISCALL Config_DeleteDir(void* pThis, const WCHAR* szPath);
 extern void* THISCALL Config_ExportXbeTitleImage(void* pThis, void** args, int count);
-extern void* THISCALL Config_MoveFile(void* pThis, void** args, int count);
-extern void* THISCALL Config_CopyFile(void* pThis, void** args, int count);
+extern void* THISCALL Config_Move(void* pThis, void** args, int count);
+extern void* THISCALL Config_Copy(void* pThis, void** args, int count);
 extern void* THISCALL Config_CreateTitleMeta(void* pThis, void** args, int count);
 extern int THISCALL Config_ClearCache(void* pThis);
 extern int THISCALL Config_SendDiscordRelay(void* pThis, const WCHAR* title);
@@ -66,10 +66,10 @@ static const unsigned short s_szGetXbeTitleID[] = u"GetXbeTitleID";
 static const unsigned short s_szGetXbeTitleName[] = u"GetXbeTitleName";
 static const unsigned short s_szDeleteFile[] = u"DeleteFile";
 static const unsigned short s_szCreateDir[] = u"CreateDir";
-static const unsigned short s_szRemoveDir[] = u"RemoveDir";
+static const unsigned short s_szDeleteDir[] = u"DeleteDir";
 static const unsigned short s_szExportXbeTitleImage[] = u"ExportXbeTitleImage";
-static const unsigned short s_szMoveFile[] = u"MoveFile";
-static const unsigned short s_szCopyFile[] = u"CopyFile";
+static const unsigned short s_szMove[] = u"Move";
+static const unsigned short s_szCopy[] = u"Copy";
 static const unsigned short s_szCreateTitleMeta[] = u"CreateTitleMeta";
 static const unsigned short s_szClearCache[] = u"ClearCache";
 static const unsigned short s_szSendDiscordRelay[] = u"SendDiscordRelay";
@@ -133,7 +133,7 @@ ScriptFn* patch_config_getfunctionmap(void)
 		{
 			add(&n, intStringEntry, (void*)Config_DeleteFile, s_szDeleteFile);
 			add(&n, intStringEntry, (void*)Config_CreateDir, s_szCreateDir);
-			add(&n, intStringEntry, (void*)Config_RemoveDir, s_szRemoveDir);
+			add(&n, intStringEntry, (void*)Config_DeleteDir, s_szDeleteDir);
 		}
 		if (patch_features & FEATURE_CONFIG)
 		{
@@ -144,8 +144,8 @@ ScriptFn* patch_config_getfunctionmap(void)
 		}
 		if (patch_features & FEATURE_CONFIG)
 		{
-			add(&n, &s_genericEntry, (void*)Config_MoveFile, s_szMoveFile);
-			add(&n, &s_genericEntry, (void*)Config_CopyFile, s_szCopyFile);
+			add(&n, &s_genericEntry, (void*)Config_Move, s_szMove);
+			add(&n, &s_genericEntry, (void*)Config_Copy, s_szCopy);
 			add(&n, &s_genericEntry, (void*)Config_CreateTitleMeta, s_szCreateTitleMeta);
 		}
 		if ((patch_features & FEATURE_CONFIG) && intStringEntry)

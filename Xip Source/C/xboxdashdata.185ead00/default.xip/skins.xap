@@ -216,6 +216,7 @@ DEF theSkinsMenu Level
 			previousControlType = theSkinsJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 		function OnMoveLeft()
 		{
 			if (nCurPlayerMenuItem == 0) { return; }

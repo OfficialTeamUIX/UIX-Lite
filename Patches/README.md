@@ -178,9 +178,9 @@ Callable from XAP as `theConfig.<name>(...)`:
 | `ExportXbeTitleImage(sourceXbe, imageDestination)` | bool | Export the source XBE's raw `$$XTIMAGE` section; false if absent or on I/O failure |
 | `DeleteFile(path)` | int/bool | Delete a file; 1 on success |
 | `CreateDir(path)` | int/bool | Create one directory; parent directories must already exist |
-| `RemoveDir(path)` | int/bool | Remove an empty directory |
-| `MoveFile(src, dst)` | bool | Move/rename, replacing dst |
-| `CopyFile(src, dst)` | bool | Copy the file's bytes |
+| `DeleteDir(path)` | int/bool | Recursively delete a directory and all of its contents |
+| `Move(src, dst)` | bool | Move a file or complete directory tree; cross-partition moves copy first and delete the source only after the copy succeeds |
+| `Copy(src, dst)` | bool | Copy a file or complete directory tree between mapped partitions; files replace the destination, while a directory destination must not already exist |
 | `CreateTitleMeta(path, titleName)` | bool | Create or replace a text metadata file containing `TitleName=<titleName>` |
 | `ClearCache()` | int/bool | Format cache partitions X:, Y:, and Z:, then recursively clear `C:\cache`; the running dashboard's locked `LocalCache00.bin` is intentionally retained and does not count as a failure |
 | `SendDiscordRelay(titleID)` | int | Send a title ID to the configured relay and block until complete |

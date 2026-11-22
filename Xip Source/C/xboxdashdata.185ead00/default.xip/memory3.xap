@@ -1308,6 +1308,7 @@ DEF theFilesMenu Level
 			previousControlType = theMemoryFilesJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
@@ -1699,6 +1700,7 @@ DEF theMemoryMenu Level
 			previousControlType = theMemoryJoystick;
 			StartControlPanel();
 		}
+		function OnMenu(){OnRightThumbDown();}
 	}
 
 	function OnActivate()
