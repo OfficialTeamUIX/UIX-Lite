@@ -13,7 +13,8 @@ never modified. The patches are:
   discimages  boot default.iso / default.cci title folders (Cerbios)
   config      file, title-information, and network-address XAP helpers
 
-All of them are applied unless you pick with --only or --skip.
+The standard features are applied unless you pick with --only or --skip.
+Use --enable diagnostics to register the experimental Diagnostics XAP node.
 
   python3 patch.py xboxdash.xbe xboxdash_uixlite.xbe
   python3 patch.py --skip video720,dvdregion xboxdash.xbe out.xbe
@@ -32,7 +33,8 @@ RETAIL_MD5 = "08d3a6f99184679aa13008d6397bacce"
 RETAIL_SHA1 = "4d8d6b1d3f7ace05cbaf03565382b0e6e40c706c"
 
 FEATURES = ["drives", "video720", "xipsig", "dvdregion", "ram128", "skins", "discimages", "config", "ftp"]
-DEFAULT_FEATURES = set(FEATURES)
+FEATURES.append("diagnostics")
+DEFAULT_FEATURES = set(FEATURES) - {"diagnostics"}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE_VA = 0x001FE000         # link address in link.ld
@@ -41,12 +43,14 @@ SECTION_FLAGS = 0x7          # writable, preload, executable
 NEW_HEADERS_VA = 0x00010E00  # free header space in retail (0x10dde..0x11b20 is unused)
 
 # Bits in patch_features (src/uixlite.h): startup work patch_start does per feature
-FEATURE_BITS = {"drives": 0x1, "ftp": 0x2, "config": 0x4, "skins": 0x8, "discimages": 0x10}
+FEATURE_BITS = {"drives": 0x1, "ftp": 0x2, "config": 0x4, "skins": 0x8, "discimages": 0x10, "diagnostics": 0x20}
 
 # 5-byte call / jmp redirects into the patch code:
 # (address, retail bytes, symbol, opcode, features that need it)
 HOOKS = [
-    (0x0002D830, "e8eb040000", "patch_drive_init",          0xE8, {"skins", "config", "ftp"}),
+    (0x00037667, "c686b40100", "patch_diagnostics_xap_error", 0xE9, {"diagnostics"}),
+    (0x0002DBA8, "e833f5ffff", "patch_diagnostics_frame", 0xE8, {"diagnostics"}),
+    (0x0002D830, "e8eb040000", "patch_drive_init",          0xE8, {"skins", "config", "ftp", "diagnostics"}),
     (0x0002DCA1, "e85afdffff", "patch_start",                 0xE8, {"drives", "ftp", "discimages"}),
     (0x0002CE6F, "e85cb41100", "patch_create_device",         0xE8, {"video720"}),            # D3D setup: create the device
     (0x0002D89D, "e80ea40200", "patch_material_init",         0xE8, {"skins"}),
@@ -55,6 +59,7 @@ HOOKS = [
     (0x00050E1A, "e831b40000", "patch_mesh_load",             0xE8, {"skins"}),               # render path: initial/dirty Mesh load
     (0x0005C297, "e80419feff", "patch_mesh_cache_lookup",     0xE8, {"skins"}),               # resolved Mesh path: cache lookup/substitution
     (0x0005C0C4, "e817000000", "patch_mesh_destroy",          0xE8, {"skins"}),               # Mesh destructor: remove tracked node
+    (0x0011713D, "e89bfcffff", "patch_launch_update_marker", 0xE8, {"config"}),
     (0x0003A490, "b8f0fd1700", "patch_config_getfunctionmap", 0xE9, {"skins", "discimages", "config"}),
 ]
 
@@ -221,6 +226,7 @@ def main():
     ap = argparse.ArgumentParser(description="Patch a retail 5960 xboxdash.xbe into UIX Lite's dashboard.")
     ap.add_argument("input", help="retail 5960 xboxdash.xbe")
     ap.add_argument("output", help="where to write the patched XBE")
+    ap.add_argument("--enable", help="comma-separated features to enable")
     ap.add_argument("--only", help="comma-separated features to apply")
     ap.add_argument("--skip", help="comma-separated features to leave out")
     args = ap.parse_args()
@@ -228,6 +234,8 @@ def main():
     want = set(DEFAULT_FEATURES)
     if args.only:
         want = set(args.only.split(","))
+    if args.enable:
+        want.update(args.enable.split(","))
     if args.skip:
         want -= set(args.skip.split(","))
     bad = want - set(FEATURES)

@@ -51,6 +51,8 @@ function buildconfigList() //written this way so u can easily rearrange and add,
 	i = i + 1;
 	configList[i] = "NTP Settings";
 	i = i + 1;
+	configList[i] = "Updates";
+	i = i + 1;
 	configList[i] = "Change Displayed Name of Titles";
 	
 	clearText();
@@ -252,10 +254,6 @@ function BuildSSList()
 	configValues[i] = "ShowInSettings-FileManager";
 	configSelect[i] = "toggleTF()";
 	i = i + 1;
-	configList[i] = "UIX Update:";
-	configValues[i] = "ShowInSettings-UIXUpdate";
-	configSelect[i] = "toggleTF()";
-	i = i +1;
 	configList[i] = "Reboot:";
 	configValues[i] = "ShowInSettings-Reboot";
 	configSelect[i] = "toggleTF()";
@@ -376,6 +374,24 @@ function BuildNTPList()
 	updateText();
 }
 
+function BuildUpdatesList()
+{
+	configList = new Array;
+	configValues = new Array;
+	configSelect = new Array;
+
+	configList[0] = "Check for updates at startup:";
+	configValues[0] = "Updates-CheckAtStartup";
+	configSelect[0] = "toggleTF()";
+
+	configList[1] = "Check for updates now";
+	configValues[1] = "-blank-";
+	configSelect[1] = "StartDashboardUpdateCheck(true)";
+
+	clearText();
+	updateText();
+}
+
 function BuildRTList()
 {
 	configList = new Array;
@@ -401,7 +417,7 @@ function BuildRTList()
 function toggleTF()
 {
 	var b = getConfigMenuValue(configValues[LV2Item]);
-	if(b.toLowerCase() == "true") { refreshMenu("false"); } else { refreshMenu("true"); }
+	if(b.toLowerCase() == "true" | b == "1") { refreshMenu("false"); } else { refreshMenu("true"); }
 }
 
 function toggle34()
@@ -458,36 +474,6 @@ function toggleMMB()
 	else if(b.toLowerCase() == "music") { refreshMenu("XONLINE"); }
 	else if(b.toLowerCase() == "xonline") { refreshMenu("LAUNCHER"); }
 	else { refreshMenu("MEMORY"); }
-}
-
-function toggleIcon()
-{
-	var c = theConfigPanel.children[0].children[0];
-	var b = getConfigMenuValue(configValues[LV2Item]);
-	var cValue;
-	if(b.toLowerCase() == "console")
-	{
-		c.UIXIcon.visible = true;
-		c.GlobeIcon.visible = false;
-		c.ConsoleIcon.visible = false;
-		cValue = "UIX";
-	}
-	else if(b.toLowerCase() == "uix")
-	{
-		c.UIXIcon.visible = false;
-		c.GlobeIcon.visible = true;
-		c.ConsoleIcon.visible = false;
-		cValue = "Globe";
-	}
-	else
-	{
-		c.UIXIcon.visible = false;
-		c.GlobeIcon.visible = false;
-		c.ConsoleIcon.visible = true;
-		cValue = "Console";
-	}
-	c.theRightSlots.children[LV2Hold].children[0].geometry.text = Translate(cValue);
-	setConfigMenuValue(configValues[LV2Item],cValue);
 }
 
 function toggleLOI()
@@ -617,7 +603,7 @@ function refreshMenu(x)
 	var c = theConfigPanel.children[0].children[0];
 	var cValue = x; 
 	if(AddKeyboardTitle) { cValue = strKeyboardTitle + cValue; AddKeyboardTitle = false; }
-	if((inChangeTitleMenu | inQuickLaunchMenu) == false) { settChanged = true; }
+	if((inChangeTitleMenu | inQuickLaunchMenu) == false & (configValues[LV2Item] != "Updates-CheckAtStartup")) { settChanged = true; }
 	if(x.toLowerCase() == "x") 
 	{   //Delete the key and return if the user enters only an "x" on the keyboard.
 		if(inChangeTitleMenu) 
@@ -917,7 +903,6 @@ DEF theConfigPanel Level
 						c.theRightSlots.children[i].SetTranslation(TransRS.x, Y, TransRS.z);
 					}
 				}
-				var cValue = getConfigMenuValue("default-ConfigPanelIcon");
 				c.UIXIcon.visible = true;
 				buildconfigList();
 				tabSlot(0);
@@ -1042,6 +1027,12 @@ DEF theConfigPanel Level
 					BuildNTPList();
 					tabSlot(LV2Hold);
 					c.theConfigHeader.children[0].geometry.text = Translate("NTP Settings");
+				}
+				else if(configList[LV1Item] == "Updates")
+				{
+					BuildUpdatesList();
+					tabSlot(LV2Hold);
+					c.theConfigHeader.children[0].geometry.text = Translate("Updates");
 				}
 				else if(configList[LV1Item] == "Change Displayed Name of Titles")
 				{

@@ -16,4 +16,7 @@ void ini_value(const char* text, const char* section, const char* key, char* out
 #define FEATURE_CONFIG 0x4
 #define FEATURE_SKINS  0x8
 #define FEATURE_DISCIMAGES 0x10
+#define FEATURE_DIAGNOSTICS 0x20
+
+void diagnostics_register(void);
 extern DWORD patch_features;

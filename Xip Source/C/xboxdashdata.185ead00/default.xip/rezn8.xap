@@ -150,17 +150,6 @@ DEF theREZN8Menu Level
 						c.TrackNames.children[i].SetTranslation(Trans.x, Y, Trans.z);
 					}
 				}
-				if(bFromUpdate) 
-				{
-					theREZN8Viewpoint.jump = false;
-					LoadMenuItems();
-					LoadRecentTitles();
-					LoadRootContents();
-					bInRoot = true;
-					nCurHDMenuItem0  = TotalSections - 1;
-					if(TotalSections > 5) nCurHDMenuScroll0 = TotalSections - 5;
-					enterREZN8HDlv1();
-				}
 			}
 		}
 	]
@@ -266,9 +255,12 @@ DEF theREZN8Menu Level
 		}
 		function OnBlackDown()
 		{
-			bUseREZN8Menu = false;
-			theMainMenu.children[0].children[0].theMainMenuLevel.SetAlpha(1.0);
-			theMainMenu.GoTo();
+			if(InMainLevel)
+			{
+				bUseREZN8Menu = false;
+				theMainMenu.children[0].children[0].theMainMenuLevel.SetAlpha(1.0);
+				theMainMenu.GoTo();
+			}
 		}
 		function OnWhiteDown()
 		{
@@ -400,12 +392,11 @@ DEF theREZN8Menu Level
 	
 	function OnArrival()
 	{
-		SetInfoPanelRequested(bFromUpdate == false);
+		SetInfoPanelRequested(true);
 		if (g_bPanelDisplayed == true)
 		{
 			theMessageJoystick.isBound = true;
 		}
-		bFromUpdate = false;
 	}
 }
 
@@ -546,12 +537,6 @@ function LoadMenuItems()
 	arrMenuNames[TotalSections] = "File Browser";
 	arrMenuPaths[TotalSections] = Translate("Xbox Root");
 	TotalSections = TotalSections + 1;
-	if(ShowUIXUpdateInSettings != true)
-	{
-		arrMenuNames[TotalSections] = "UIX Update";
-		arrMenuPaths[TotalSections] = "";
-		TotalSections = TotalSections + 1;
-	}
 	if(TotalSections >= 3) { nCurHDMenuVisible0 = Math.min(5, TotalSections); } else { nCurHDMenuVisible0 = 2; }
 }
 
@@ -881,7 +866,7 @@ function enterREZN8HDlv1()
 	c.TitleText1.text = theTranslator.Translate("Xbox Hard Disk");      //menu title;
 
 	//animation end point
-	if(bFromUpdate) c.GM_L2_Arm01_03.fade = 0.01; else c.GM_L2_Arm01_03.fade = 1;
+	c.GM_L2_Arm01_03.fade = 1;
 	c.GM_L2_Arm01_03.SetRotation(-0.538800, 0.000 , 0.394700, -3.142000);
 	c.GM_L2_Arm01_03.SetTranslation(-40, -15, 0);
 
@@ -897,14 +882,6 @@ function enterREZN8HDlv1()
 	c.theMemoryTitle.visible = false;
 	c.theSettingsTitle.visible = false;
 
-	if(bFromUpdate) 
-	{
-		c.theMovieUnit.fade = 0.01;
-		c.theGamesUnit.fade = 0.01;
-		c.theMusicUnit.fade = 0.01;
-		c.theMemoryUnit.fade = 0.01;
-		c.theSettingsUnit.fade = 0.01; 
-	}
 	c.theMovieUnit.SetTranslation(70, 80, 90);
 	c.theGamesUnit.SetTranslation(-100, 60, 100);
 	c.theMusicUnit.SetTranslation(50, 150,70);
@@ -1328,10 +1305,6 @@ function REZN8OnADown()
 					}
 					DirectToREZN8HDlv2();
 				}
-				else if(mnuName == Translate("UIX Update"))
-				{
-					launch("update.xip","\\Device\\Harddisk0\\Partition2\\xboxdashdata.185ead00");
-				}
 				else
 				{
 					CurFillDir = arrMenuPaths[nCurHDMenuItem0];
@@ -1366,10 +1339,6 @@ function REZN8OnADown()
 				}
 				exitREZN8HDlv1();
 				enterREZN8HDlv2();
-			}
-			else if(mnuName == "UIX Update")
-			{
-				launch("update.xip","\\Device\\Harddisk0\\Partition2\\xboxdashdata.185ead00");
 			}
 			else
 			{

@@ -2577,7 +2577,7 @@ DEF audio_panel Transform
 				{
 					appearance Appearance
 					{
-						material MaxMaterial { name "PanelBacking_03" }
+						material MaxMaterial { name "PanelBacking_04" }
 						texture ImageTexture { url "panel-trans.xbx" }
 					}
 					geometry DEF MU_L3_panel_tracklist-FACES Mesh { url "MU_L3_panel_tracklist-FACES.xm" }
@@ -2598,7 +2598,7 @@ DEF audio_panel Transform
 				{
 					appearance Appearance
 					{
-						material MaxMaterial { name "PanelBacking_03" }
+						material MaxMaterial { name "PanelBacking_04" }
 						texture ImageTexture { url "tracklist_lines.xbx" }
 					}
 					geometry DEF MU_L3_panel_tracklist-FACES Mesh { url "MU_L3_panel_tracklist-FACES.xm" }

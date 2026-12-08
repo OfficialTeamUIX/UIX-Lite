@@ -761,16 +761,16 @@ DEF theFileManager Level
 	function OnActivate()
 	{
 		CurrentViewpoint = theFileManagerViewpoint;
+	}
+	
+	function OnArrival()
+	{
 		var c = theFileManager.children[0].children[0];
 		c.SourceText.children[0].geometry.text = Translate("Source");
 		c.DestinationText.children[0].geometry.text = Translate("Destination");
 		c.theSourcePathListing.text = Translate("Xbox Root");
 		c.theDestinationPathListing.text = Translate("Xbox Root");
 		c.MU_text_actions.children[0].geometry.text = Translate("ACTIONS");
-	}
-	
-	function OnArrival()
-	{
 	}
 }
 

@@ -1,14 +1,13 @@
-# UIX Lite v0.6 (testing)
+# UIX Lite v0.6
 
 UIX Lite v0.6 extends the retail Microsoft 5960 dashboard while retaining its
-Xbox Live/Insignia compatibility. This remains a testing release: back up the
+Xbox Live/Insignia compatibility. Back up the
 dashboard before installing it and use it only on a modded Xbox whose boot
 method does not depend on the Microsoft dashboard files.
 
-The 5960 and XOnline Dashboard patches are maintained as readable source under
-[`Patches/`](Patches). Apply them with Python 3 or the included VisualXIP
-`.vxp` packages; a pre-patched release is also available for users who do not
-need to build the patches themselves.
+The current release is **v0.6.261204-stable**. Install it with UIX Lite
+Installer or build and apply the patches from source with Python 3 or
+VisualXIP.
 
 ## Highlights
 
@@ -26,6 +25,28 @@ need to build the patches themselves.
 - A selectable XOnline Dashboard patch for matching skin colors and textures,
   720p, font-path correction, and alternate-dashboard return.
 
+## Installer and updates
+
+- The standalone UIX Lite Installer installs or updates UIX Lite, offers to
+  repair missing or unrecognized original 5960 files, and can restore the
+  original dashboard. Choosing whether to repair retained files continues
+  setup either way.
+- Online updates verify signed release metadata and download only the files
+  that need to change. Offline installation uses a separate signed
+  `.uixupdate` archive alongside the installer.
+- Dashboard settings let you turn startup update checks on or off and check
+  for updates manually.
+- Setup shows progress during the installation check, verification, staging,
+  and apply, and displays localized prompts and results.
+- Upgrades import legacy settings, title names, and custom skins. An existing
+  skin selection takes precedence over the imported selection. Stock is the
+  fallback. Updates replace the bundled `Stock.ini` and preserve an existing
+  `Stock2.ini`.
+- After a verified commit and completed migration, setup cleans up staging,
+  backups, and transaction logs. Interrupted transactions retain the verified
+  backups needed for recovery. The standalone installer offers recovery when
+  it detects an interrupted transaction.
+
 ## Dashboard patch features
 
 | Feature | What it does |
@@ -40,8 +61,8 @@ need to build the patches themselves.
 | `config` | Adds file, title metadata, cache, network, Discord relay, NTP, and disc-image functions to `theConfig` |
 | `ftp` | Runs the built-in FTP server after dashboard drive and network initialization |
 
-All dashboard features are enabled by default and can be selected with
-`--only` or `--skip` in `patch.py`, or with the feature list in VisualXIP.
+The dashboard patch features in the table are enabled by default. Select
+features with `--only` or `--skip` in `patch.py`, or in VisualXIP.
 
 ## Skinning and interface
 
@@ -83,6 +104,7 @@ FTP starts once the dashboard drives and network are ready. It defaults to
   destination only after successful completion, preventing a failed transfer
   from truncating an existing file.
 - Reports insufficient disk space separately from data-connection failures.
+- Rejects unknown drives and invalid directory listings with a `550` reply.
 - Restricts active-mode `PORT` targets to RFC 1918 private networks.
 
 FTP is intentionally plain text and exposes writable partitions. Use it only
@@ -180,8 +202,6 @@ supported retail XBE before making changes.
   are available.
 - Fixed FTP enable/disable parsing, upload failure handling, timestamps,
   attributes, large resume offsets, and active/passive data-socket behavior.
-- Fixed UDP relay readiness and completion handling and moved asynchronous
-  relay and NTP work off the XAP caller thread.
 - Added cache clearing for X, Y, Z, and `E:\CACHE`; the dashboard's locked
   `LocalCache00.bin` is intentionally retained and does not count as failure.
 - `Move` and `Copy` now support files and complete directory trees across
@@ -194,32 +214,38 @@ supported retail XBE before making changes.
 
 ## Installation
 
-### Pre-patched release
+### Online or offline installer
 
-Copy the supplied `xboxdash.xbe` and `xboxdashdata.185ead00\` files over an
-existing complete retail 5960 installation on `C:`. Do not delete untouched
-retail dashboard files, fonts, or `xodash` content.
+Extract `UIX Lite Installer.zip`, copy its installer folder to the Xbox, and
+launch `default.xbe`. Choose **Install or Update UIX Lite** to download and
+install the current release.
 
-### Build from source
+For offline installation, place the separate
+`UIX-Lite-Offline-v0.6.261204-stable.uixupdate` beside `default.xbe` and leave
+the archive intact. Optional original dashboard repair and restore still use
+the online 5960 release. See the [main README](README.md#installation) for the
+installation steps.
 
-Use Python 3 with `Patches/patch.py`, or open
-`Patches/bin/xboxdash-5960-uixlite.vxp` in the latest VisualXIP. The separate
-XOnline package is `Patches/xonline/bin/xonlinedash-uixlite.vxp`.
+### Build xbes from source
 
-Both patchers validate the expected retail input and write a new output file.
-See [`Patches/README.md`](Patches/README.md) and
-[`Patches/xonline/README.md`](Patches/xonline/README.md) for complete build and
-patching instructions.
+- **Dashboard and XOnline Dashboard.** Use the Python patchers or apply
+  `xboxdash-5960-uixlite.vxp` and `xonlinedash-uixlite.vxp` in VisualXIP.
+  See the [dashboard patch guide](Patches/README.md) and the
+  [XOnline patch guide](Patches/xonline/README.md).
+- **Updater (`update.xbe`).** In VisualXIP, choose **Patch update.xbe** from the
+  **Tools** menu. From `Patches/update`, you can also run
+  `python build.py apply ../update.xbe update-patched.xbe`.
+  See the [updater patch guide](Patches/update/README.md) for rebuilding
+  its VXP from source and choosing 720p support.
+
+Use working copies of the supported retail 5960 XBEs. The patchers verify
+the retail inputs and write new output files.
 
 ## Current status and known limitations
 
-- This remains a testing release. The dashboard has booted in English and
-  Japanese on xemu and real hardware, and core skin, FTP, disc-image, relay,
-  NTP, 720p, and Insignia paths have received targeted testing rather than a
-  long-duration full-feature soak.
-- XAP `onLoad()` callbacks on an `Inline` contained by a `Layer` can leave the
-  retail VM's temporary runner pointer stale. UIX Lite avoids this fragile path
-  by polling `children.length()` from a persistent behavior where needed.
+- Core skinning, FTP, disc-image, relay, NTP, 720p, and Insignia paths received
+  targeted testing. Install, migration, and interrupted-transaction recovery
+  were also tested.
 - A boot worker initializes the extended F/G partition subsystem without
   blocking dashboard rendering or input. Native completion is exposed to the
   XAP so completed warm-up suppresses the indexing message without discarding
@@ -233,8 +259,6 @@ patching instructions.
   materials.
 - XOnline skins are loaded only when entering XOnline Dashboard; they are not
   switched live within it.
-- xemu networking can be substantially slower or less consistent than real
-  hardware, especially with bridged or passive transfers.
 
 ## Requirements
 

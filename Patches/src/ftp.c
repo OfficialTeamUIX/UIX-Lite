@@ -372,15 +372,8 @@ static int map_real(const char* v, char* out, int cap)
 	return 1;
 }
 
-static int is_drive_root(const char* real)
-{
-	return real[0] && real[1] == ':' && real[2] == '\\' && real[3] == 0;
-}
-
 static int path_is_dir(const char* real)
 {
-	if (is_drive_root(real))
-		return 1;
 	DWORD a = GetFileAttributesA(real);
 	return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
@@ -554,8 +547,8 @@ static void cmd_list(Conn* c, const char* arg, int namesOnly)
 		virt[i] = 0;
 	}
 
-	int atRoot = !map_real(virt, real, sizeof(real));
-	if (!atRoot && !path_is_dir(real))
+	int atRoot = virt[1] == 0;
+	if (!atRoot && (!map_real(virt, real, sizeof(real)) || !path_is_dir(real)))
 	{
 		reply(c->cmd, "550 Not a directory.\r\n");
 		return;
@@ -916,8 +909,7 @@ static DWORD STDCALL conn_thread(void* param)
 		{
 			char virt[PATH_MAX], real[PATH_MAX];
 			resolve(c.cwd, arg, virt, sizeof(virt));
-			int atRoot = !map_real(virt, real, sizeof(real));
-			if (atRoot || path_is_dir(real))
+			if (virt[1] == 0 || (map_real(virt, real, sizeof(real)) && path_is_dir(real)))
 			{
 				int i = 0;
 				for (; virt[i] && i < PATH_MAX - 1; i++) c.cwd[i] = virt[i];

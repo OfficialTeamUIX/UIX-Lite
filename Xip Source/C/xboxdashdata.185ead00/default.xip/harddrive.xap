@@ -308,10 +308,6 @@ function EnterLauncherMenu()
 				}
 				StartTitleList();
 			}
-			else if(mnuName == "UIX Update")
-			{
-				launch("update.xip","\\Device\\Harddisk0\\Partition2\\xboxdashdata.185ead00");
-			}
 			else
 			{
 				CurFillDir = arrMenuPaths[nCurLauncherItem0];
@@ -320,14 +316,6 @@ function EnterLauncherMenu()
 				StartTitleList();
 			}
 		}
-	}
-	if (bFromUpdate) 
-	{
-		bFromUpdate = false;
-		LauncherViewpoint.jump = false;
-		nCurLauncherItem0 = TotalSections - 1;
-		if(TotalSections > 5) nCurLauncherScroll0 = TotalSections - 5;
-		UpdateLauncherMenu();
 	}
 }
 
@@ -355,12 +343,6 @@ function LoadMenuItems()
 	arrMenuNames[TotalSections] = "File Browser";
 	arrMenuPaths[TotalSections] = Translate("Xbox Root");
 	TotalSections = TotalSections + 1;
-	if(ShowUIXUpdateInSettings != true)
-	{
-		arrMenuNames[TotalSections] = "UIX Update";
-		arrMenuPaths[TotalSections] = "";
-		TotalSections = TotalSections + 1;
-	}
 	if(TotalSections >= 3) { nCurLauncherVisible0 = Math.min(5, TotalSections); } else { nCurLauncherVisible0 = 2; }
 }
 
@@ -700,10 +682,6 @@ DEF theLauncher Level
 					}
 					thePlayerPanelIn.Play();
 					StartTitleList();
-				}
-				else if(mnuName == "UIX Update")
-				{
-					launch("update.xip","\\Device\\Harddisk0\\Partition2\\xboxdashdata.185ead00");
 				}
 				else
 				{

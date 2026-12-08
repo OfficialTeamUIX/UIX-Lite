@@ -28,27 +28,49 @@ Some of these features include;
 * All configuration changes can be made in-dashboard via Settings>UIX Settings.
 
 ## Installation
-* Since UIX Lite is merely patches for the MS Dash, you must first have a complete working copy of the 5960 MS Dash installed in the root of your C partition before attempting either of the two methods below.
 
-## How-To (Pre-Patched)
-
-* DO NOT USE ON AN UNMODIFIED XBOX. It won’t work, and you'll brick your Xbox. Make sure you have a modchip or softmod installed that doesn’t rely on the dashboard files to boot.
-* DO NOT DELETE YOUR ORIGINAL MS DASHBOARD FILES. SIMPLY REPLACE THE EXISTING FILES WITH THE MODIFIED FILES ONLY. KEEP ANY UNMODIFIED FILES.
-* Download the latest UIX-Lite-v0.6.XXXXXX.zip from the assets in the pre-patched release.
-* Extract and Copy the pre-patched 5960 Dashboard files via ftp to the root of the C partition on your Xbox.
+UIX Lite is for a modified Xbox. Start with a working original Microsoft
+Dashboard build 5960 or a supported UIX Lite installation. Back up the dashboard
+files before upgrading, and keep the original files that the release does not
+replace.
 
 ## How-To (From Source)
 
-* Every change UIX Lite makes to `xboxdash.xbe` and xonlinedash.xbe is in [Patches](Patches), as source.
-* Run `python3 patch.py xboxdash.xbe xboxdash_uixlite.xbe` or use VisualXip's patcher on your own retail 5960 `xboxdash.xbe`, then copy the result to `C:\xboxdash.xbe` with the UIX Lite XIPs. See [Patches/README.md](Patches/README.md) for the feature list.
+1. Make a working copy of your retail 5960 dashboard files and XIP archives.
+2. Apply the XBE patches with Python 3 or VisualXIP. See the
+   [patch guide](Patches/README.md) for the dashboard and XOnline patchers and the
+   [updater guide](Patches/update/README.md) for the updater patch.
+3. In VisualXIP, open each working copy of a retail XIP that has updates under
+   [Xip Source](Xip%20Source). Add or drag and drop the updated files into the
+   matching archive, replace existing entries when prompted, and choose
+   **File → Save**.
+4. Copy the patched XBEs and updated XIPs to the matching dashboard paths on
+   the Xbox.
 
 ## How-To (Auto-Magically)
 
-* Download `UIXInstaller.xbe` from the `Releases` section of the repository.
-* Install it as an application on your Xbox, for example in `E:\Apps\UIX Lite Installer\default.xbe`.
-* Once running the `UIXInstaller.xbe`, select `Install UIX Lite`.
-* Congratulations! You have successfully installed UIX Lite on your Xbox.
+### Online Installer
 
+1. Download and extract `UIX Lite Installer.zip` from Releases. Copy the
+   installer folder to the Xbox, for example as `E:\Apps\UIX Lite Installer`.
+2. Launch UIX Lite Installer and choose **Install or Update UIX Lite**. The
+   installer verifies the signed release and downloads the files that need to
+   change.
+
+### Offline Installer
+
+1. Extract `UIX Lite Installer.zip` and copy the installer folder to the Xbox.
+2. Download the optional versioned `.uixupdate` for the release you want and
+   put it beside `default.xbe`. Leave the archive intact.
+3. Launch `default.xbe` and choose **Install or Update UIX Lite**. The installer
+   verifies the local archive and uses it for the UIX Lite payload. The optional
+   original dashboard repair and restore use the separate online 5960 release.
+
+The installer checks the current installation first, then shows progress through
+release verification, staging, and apply. When upgrading from v0.5 or an early
+v0.6 testing build, it imports legacy settings, title names, and custom skins
+before returning to the dashboard. A saved skin selection is carried forward
+when the new config has no selection. Stock is the fallback.
 
 ## Configuration and Use
 
@@ -56,7 +78,7 @@ Some of these features include;
 * When configuring the Main Menu, advanced users can enable Advanced Mode. When this is enabled, selecting a setting will bring up the Xbox onscreen keyboard for custom input instead of using the built-in toggles.
 * When configuring the Launcher, you may define both the “Title” for a content type and the relative “Path(s)” to the content for any number (eight is the default) of launcher menu items. The Launcher will scan the relative paths provided on each partition and compile a list of the subdirectories found. The name of these subdirectories should correspond to the name of the title and contain the title's default.xbe. Use a semicolon as a separator when defining multiple relative paths to like content.
 * You can fast scroll most menus by pressing Left/Right on the directional pad to PageUp/PageDown.
-* To re-launch a recently launched title, simply press the X button while in the Launcher menu.
+* To re-launch a recently launched title, simply press the X button while in the Launcher menu to open the Recent Titles menu.
 * You can assign a QuickLaunch path to each of the A, B, X, and Y buttons. To active the QuickLaunch feature, while in the Main Menu hold both triggers and press the assigned button.
 
  NOTE: The Xbox onscreen keyboard does not allow you to enter an empty text string. Therefore, to delete an entry just enter a single "x" and select "DONE".
@@ -71,14 +93,15 @@ Some of these features include;
 
 * As of UIX Lite v0.4 you are now able to apply custom skins to UIX Lite. Simply replace the skin.xip and xboxdash.xbe with ones from a prebuilt skin or use the tools created by Rocky5, and provided here, such as the [Xboxdash 5960 Colourizer](https://github.com/OfficialTeamUIX/UIX-Lite/tree/main/Tools/Colour%20Patcher) to patch the colors in the xboxdash.xbe or the [UIX Lite Skins Maker](https://github.com/OfficialTeamUIX/UIX-Lite/tree/main/Tools/Xip%20Skin%20maker) to create your own custom skin.
 * As of UIX Lite v0.5 the Skin.xip is optional and can be removed if desired.
-* As of UIX Lite v0.6 the Skin.xip is is no longer used and you are now able to apply custom skins in-dashboard using the Skins menu in Settings. Just add your custom skins to the ```E:\TDATA\fffe0000\UIXLite\Skins``` folder and they will be availible for selection in-dashboard.
-
+* As of UIX Lite v0.6 the Skin.xip is is no longer supported and you are now able to apply custom skins in-dashboard using the Skins menu in Settings. Just add your custom skins to the ```E:\TDATA\fffe0000\UIXLite\Skins``` folder and they will be availible for selection in-dashboard.
+  You can can obtain compatible pre-made skins from the [UIX Skin Collection](https://github.com/OfficialTeamUIX/UIX-Skin-Collection) or create your own.
+  
 ## Launcher Icon Support
 
 * As of UIX Lite v0.4 you can now see the icon of your title as you browse through the list in the Launcher. For this feature to work you must have the Icons.ini located in ```C:\UIX Configs\``` to indicate to UIX Lite the TitleID for each of your titles. The format is ```<FolderName>=<TitleID>``` where ```<FolderName>``` is the name of the directory that contains the title. 
 
  NOTE: As of Release v0.5, the icon files are no longer required to be inserted into the the default.xip and will be loaded directly from UDATA. 
- NOTE: As of Release v0.6, the Icons.ini is no longer required and the TitleID information will be automatically added to the cache.ini during the refresh action.
+ NOTE: As of Release v0.6, the Icons.ini is no longer used and the TitleID information will be automatically added to the cache.ini during the refresh action.
  
 ## Title Caching Support
 
@@ -112,6 +135,7 @@ ButtonYXAction=ToggleNoisyCam()
 AdvancedMode=false
 
 [LauncherMenu]
+MaxLauncherMenuItems=8
 Title0=Applications
 Path0=Applications;Apps
 Title1=Dashboards
@@ -136,7 +160,7 @@ XOnline=false
 Launcher=false
 Configuration=true
 Skins=true
-UIXUpdate=false
+FileManager=true
 Reboot=true
 Shutdown=true
 
@@ -157,11 +181,12 @@ Enabled=true
 User=xbox
 Pass=xbox
 Port=21
+ShowInfoPanel=true
 
 [DiscordRelay]
-Enabled=true
-IP=10.0.2.2
-Port=1102
+PresenceEnabled=false
+IP=0.0.0.0
+Port=1101
 ```
 
 ## Special Thanks
@@ -172,7 +197,7 @@ Port=1102
 
 # To-Do
 
-* Figure out what else we can add in the binaries whitespace without breaking it.
+* Investigate memory pressure during dashboard level transitions on 64 MB consoles. Trace the active and target levels, the failed allocation size, free RAM, and the bytes reclaimed. Identify which inactive resources can be released safely and preserve a usable menu if a level fails to load.
 
 # Original POC
 

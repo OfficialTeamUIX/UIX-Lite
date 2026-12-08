@@ -3586,13 +3586,6 @@ function StartSettingsMenu()
 	nNetworkItem = index;
 	index = index + 1;
 	
-	if(ShowUIXUpdateInSettings)
-	{
-		sSettingsMenu[index] = Translate("UIX Update");
-		nTooboxItem = index;
-		index = index + 1;
-	}
-	
 	sSettingsMenu[index] = theTranslator.Translate("LIVE TODAY");
 	index = index + 1;
 
@@ -3747,10 +3740,6 @@ function MenuIcon()
 	{
 		ShowIcon(c.network_icon);
 	}
-	else if (sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("UIX Update"))
-	{
-		ShowIcon(c.network_icon);
-	}
 	else if (sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("AUTO OFF"))
 	{
 		ShowIcon(c.AutoOffIcon);
@@ -3870,10 +3859,6 @@ function UpdateRootMeta()
 	else if(sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("NETWORK"))
 	{
 		metaString = theTranslator.Translate("NETWORK");
-	}
-	else if(sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("UIX Update"))
-	{
-		metaString = theTranslator.Translate("Start UIX Updater");
 	}
 	else if(sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("AUTO OFF"))
 	{
@@ -4034,15 +4019,6 @@ DEF theSettingsMenu Level
 							theSetModeMenu.GoTo();
 						}
 					}
-					else if (bFromUpdate)
-					{
-						bFromUpdate = false;
-						nCurSettingsMenuItem = nTooboxItem;
-						if(nCurSettingsMenuItem >= nNumSettingsMenuItems) { nSettingsScroll = nCurSettingsMenuItem - nNumSettingsMenuItems + 1; }
-						nCurSettingsMenuButton = nCurSettingsMenuItem - nSettingsScroll;
-						UpdateSettingsMenu();
-						theSettingsViewpoint.jump = false;
-					}
 				}
 			}
 		}
@@ -4174,11 +4150,6 @@ DEF theSettingsMenu Level
 			{
 				theLiveAccounts.PersistUser(-1);
 				GoToXoDashEntryPoint(0, 0, "TROUBLE SHOOTER");
-			}
-			if (sSettingsElements[nCurSettingsMenuItem] == Translate("UIX Update"))
-			{
-				strCurMenu = "UIXUpdate";
-				launch("update.xip","\\Device\\Harddisk0\\Partition2\\xboxdashdata.185ead00");
 			}
 			else if (sSettingsElements[nCurSettingsMenuItem] == theTranslator.Translate("AUTO OFF"))
 			{

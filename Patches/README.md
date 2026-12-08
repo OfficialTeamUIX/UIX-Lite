@@ -187,6 +187,8 @@ Callable from XAP as `theConfig.<name>(...)`:
 | `SendDiscordRelayAsync(titleID)` | int | Queue UDP, TCP, or WebSocket delivery on a worker thread |
 | `GetDiscordRelayStatus()` | int | Relay state: 0 idle, 1 sending, 2 sent, or a negative Winsock error |
 | `SyncNetworkTimeAsync()` | int/bool | Start an SNTP query after networking is ready; returns 1 if accepted |
+| `CheckForUpdateAsync()` | int/bool | Start a signed TeamUIX update check on a worker thread; returns 1 if accepted |
+| `GetUpdateCheckStatus()` | int | Read the worker state or the verified remote build date as a YYMMDD number |
 | `GetNetworkTimeStatus()` | int | Time state: 0 idle, 2 querying, 3 synchronized, or a negative diagnostic code |
 | `ExtendedPartitionsInitialized()` | int/bool | Returns 1 after the background extended-partition warm-up has completed |
 
@@ -299,12 +301,32 @@ All XOnline features are enabled by default and can be selected with
 and `fontpath`. See [xonline/README.md](xonline/README.md) for the complete
 feature table, skin paths, examples, and build details.
 
-## Scripts
+## Installer patch
 
-The XAP side lives in `Xip Source/`: the Skins menu (`default.xip/skins.xap`,
-`settings_panel.xip/default3.xap`, the entry in `settings3.xap`) and disc
-image support in the Launcher (`FindLaunchFile` and friends in
-`default.xip/default.xap`, `harddrive.xap`). Images only appear when
-`theConfig.DiscImagesSupported()` finds Cerbios's virtual drive. When the
-dashboard starts after a mounted title exits, UIX detaches the stale Cerbios
-virtual disc so the dashboard does not relaunch it.
+The [updater patcher](update/README.md) builds the UIX Lite Installer from a retail 5960 `update.xbe`.
+
+## Signed dashboard update check
+
+Packages signed by a different key
+require a dashboard checker and updater built to trust that key. To build a
+community updater, use `--signed-key <public-key.pem>` and sign releases with
+the matching private key. Keep the private key offline.
+
+Call
+`theConfig.CheckForUpdateAsync()` once from the XAP. Poll
+`theConfig.GetUpdateCheckStatus()` and compare a returned YYMMDD build date
+numerically with the installed build date.
+The separate updater handles downloads
+and installation.
+
+| Status | Meaning |
+| --- | --- |
+| 0 | No check requested |
+| 1 | Check in progress |
+| Greater than 1 | Signed channel build date, as YYMMDD |
+| -1 | Worker creation failed |
+| -2 | Network did not become ready |
+| -3 | Channel descriptor could not be downloaded |
+| -4 | Signature missing or rejected |
+| -5 | Signed channel metadata is unsupported or malformed |
+| -7 | Invalid or duplicate update channel setting |

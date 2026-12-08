@@ -55,6 +55,8 @@ int THISCALL Config_ExtendedPartitionsInitialized(void* pThis)
 void patch_drive_init(void)
 {
 	((void (*)(void))0x0002dd20)();
+	if (patch_features & FEATURE_DIAGNOSTICS)
+		diagnostics_register();
 	CreateDirectoryA("T:\\UIXLite", 0);
 	CreateDirectoryA("T:\\UIXLite\\Skins", 0);
 	if (patch_features & FEATURE_FTP)

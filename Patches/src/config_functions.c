@@ -28,6 +28,8 @@ extern int THISCALL Config_SendDiscordRelayAsync(void* pThis, const WCHAR* title
 extern int THISCALL Config_GetDiscordRelayStatus(void* pThis);
 extern int THISCALL Config_SyncNetworkTimeAsync(void* pThis);
 extern int THISCALL Config_GetNetworkTimeStatus(void* pThis);
+extern int THISCALL Config_CheckForUpdateAsync(void* pThis);
+extern int THISCALL Config_GetUpdateCheckStatus(void* pThis);
 extern int THISCALL Config_ExtendedPartitionsInitialized(void* pThis);
 
 #define MAX_FNS 192
@@ -77,6 +79,8 @@ static const unsigned short s_szSendDiscordRelayAsync[] = u"SendDiscordRelayAsyn
 static const unsigned short s_szGetDiscordRelayStatus[] = u"GetDiscordRelayStatus";
 static const unsigned short s_szSyncNetworkTimeAsync[] = u"SyncNetworkTimeAsync";
 static const unsigned short s_szGetNetworkTimeStatus[] = u"GetNetworkTimeStatus";
+static const unsigned short s_szCheckForUpdateAsync[] = u"CheckForUpdateAsync";
+static const unsigned short s_szGetUpdateCheckStatus[] = u"GetUpdateCheckStatus";
 static const unsigned short s_szExtendedPartitionsInitialized[] = u"ExtendedPartitionsInitialized";
 
 static void add(int* n, const ScriptFn* like, void* fn, const unsigned short* name)
@@ -99,8 +103,8 @@ ScriptFn* patch_config_getfunctionmap(void)
 		const ScriptFn* intEntry = 0;       // sig 2, int f(void)
 		const ScriptFn* stringEntry = 0;    // sig 8, string f(void), like GetXdashVersion
 		const ScriptFn* strStrEntry = 0;    // sig 5, string f(string), like Translate
-		// Reserve twenty-three possible extension entries plus the terminating zero entry.
-		for (const ScriptFn* f = dash_config_functions; f->code && n < MAX_FNS - 24; f++)
+		// Reserve twenty-five possible extension entries plus the terminating zero entry.
+		for (const ScriptFn* f = dash_config_functions; f->code && n < MAX_FNS - 26; f++)
 		{
 			s_fns[n++] = *f;
 			if (!voidEntry && f->sig == SIG_VOID)
@@ -160,6 +164,8 @@ ScriptFn* patch_config_getfunctionmap(void)
 			add(&n, intEntry, (void*)Config_SyncNetworkTimeAsync, s_szSyncNetworkTimeAsync);
 			add(&n, intEntry, (void*)Config_GetNetworkTimeStatus, s_szGetNetworkTimeStatus);
 			add(&n, intEntry, (void*)Config_ExtendedPartitionsInitialized, s_szExtendedPartitionsInitialized);
+			add(&n, intEntry, (void*)Config_CheckForUpdateAsync, s_szCheckForUpdateAsync);
+			add(&n, intEntry, (void*)Config_GetUpdateCheckStatus, s_szGetUpdateCheckStatus);
 		}
 		s_fns[n].code = 0;
 		s_bBuilt = 1;

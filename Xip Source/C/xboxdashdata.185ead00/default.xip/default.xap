@@ -549,6 +549,7 @@ function Translate(text)
 		else if(MatchWord == "ASSIGNED_QUICKLAUNCH") { return "Selected item assigned to QuickLaunch"; }
 		else if(MatchWord == "INDEXING_PARTITION") { return "Indexing the harddisk's extended partitions. This could take several seconds.\n\nPlease Wait..."; }
 		else if(MatchWord == "SETTINGS_CHANGED") { return "You will need to reload before the new settings will take effect.\n\nWould you like to reload now?"; }
+		else if(MatchWord == "UPDATE REQUIRED REBOOT") { return "An update is required to continue. Open the updater?"; }
 		else if(MatchWord == "POWER_OFF") { return "This will power off the Xbox.\n\nDo you wish to continue?"; }
 	}
 	return theTranslator.Translate(text);
@@ -639,7 +640,6 @@ DEF theLauncherInline Inline
 
 	function onLoad()
 	{
-		if(bFromUpdate) theLauncherInline.children[0].LauncherViewpoint.jump = true;
 		theLauncherInline.children[0].theLauncher.GoTo();
 	}
 }
@@ -777,7 +777,6 @@ DEF theREZN8Inline Inline
 	
 	function onLoad() 
 	{
-		if(bFromUpdate) theREZN8Inline.children[0].theREZN8Viewpoint.jump = true;
 		theREZN8Inline.children[0].theREZN8Menu.GoTo(); 
 	}
 }
@@ -923,6 +922,83 @@ function GoToXoDashEntryPoint(ActiveControllerPort, bClearPasscode, EntryPoint)
 	g_bClearPasscode = bClearPasscode;
 	strEntryPointInternalDestination = EntryPoint;
 	theXOnlineLevel.GoTo();
+}
+
+function StartDashboardUpdateCheck(manual)
+{
+	if(manual & (theConfig.GetIPAddress() == "0.0.0.0"))
+	{
+		TellUser(Translate("Connect to the network before checking for updates."), "");
+		return;
+	}
+
+	if(bUpdateCheckPending == false)
+	{
+		sUpdateCheckChannel = GetSavedValue("Updates", "Channel");
+		if(sUpdateCheckChannel == "") sUpdateCheckChannel = "stable";
+
+		bUpdateCheckPending = theConfig.CheckForUpdateAsync() == 1;
+		if(bUpdateCheckPending == false)
+		{
+			if(manual) TellUser(Translate("Could not start the update check."), "");
+			return;
+		}
+	}
+
+	if(manual & (bManualUpdateCheck == false))
+	{
+		bManualUpdateCheck = true;
+		BlockUser(Translate("Checking for updates..."));
+	}
+}
+
+function PollDashboardUpdateCheck()
+{
+	if(bUpdateCheckPending == false) return;
+
+	var status = theConfig.GetUpdateCheckStatus();
+	if(status == 1) return;
+	if((bManualUpdateCheck == false) & g_bPanelDisplayed) return;
+
+	var manual = bManualUpdateCheck;
+	bUpdateCheckPending = false;
+	bManualUpdateCheck = false;
+
+	if(status <= 0)
+	{
+		if(manual)
+		{
+			if(status == -4 | status == -5)
+			{
+				TellUser(Translate("Could not verify the update information."), "");
+			}
+			else
+			{
+				TellUser(Translate("Could not check for updates. Please try again later."), "");
+			}
+		}
+		return;
+	}
+
+	var installed = StringToNumber(sBuildDate);
+	if(sUpdateCheckChannel.toUpperCase() != sBuildChannel.toUpperCase())
+	{
+		var prompt = Translate("Switch update channels?");
+		if(status < installed) prompt = Translate("Switch to an older build?");
+		prompt = prompt + "\n" + Translate("Selected channel") + ": " + sUpdateCheckChannel
+			+ "\n" + Translate("Installed build") + ": " + sBuildDate
+			+ "\n" + Translate("Selected build") + ": " + status;
+		AskQuestion(prompt, "LaunchAutoUpdate()", "", 1);
+	}
+	else if(status > installed)
+	{
+		AskQuestion(Translate("A UIX Lite update is available. Open the updater?"),
+			"LaunchAutoUpdate()", "", 1);
+	}
+	else if(manual)
+	{
+		TellUser(Translate("The current version of UIX Lite is already installed. No update is required."), "");
+	}
 }
 
 function LaunchAutoUpdate()
@@ -1099,7 +1175,7 @@ function DisplayLiveTodayNotification()
 		else if (str == "INVALID_USER")
 			TellUser(theTranslator.Translate("ERR USER ACCOUNT NOT PRESENT"), "UnlockDiscDriveAndGoToAccountSelectionWithDefaultUser()");
 		else if (str == "UPDATE_REQUIRED")
-			TellUser(theTranslator.Translate("UPDATE REQUIRED REBOOT"), "LaunchAutoUpdate()");
+			TellUser(Translate("UPDATE REQUIRED REBOOT"), "LaunchAutoUpdate()");
 		else if (str == "NO_NETWORK_CONNECTION")
 		{
 			theLiveAccounts.PersistUser(g_nCurrentAccountSelected);
@@ -2058,7 +2134,12 @@ DEF theMainMenu Level
 			theInfoPanelInline.children[0].UpdateInfoPanel();
 			theInfoPanelInline.children[0].DVDStatusIconTexture.url = "dvdstatusicon.xbx";
 			theConfig.SyncNetworkTimeAsync();
+			if(GetSavedBooleanValue("Updates", "CheckAtStartup"))
+			{
+				StartDashboardUpdateCheck(false);
+			}
 		}
+		PollDashboardUpdateCheck();
 		if(bHDDInitialize)
 		{
 			if(bHDDInitialized)
@@ -2122,8 +2203,9 @@ DEF theMainMenu Level
 				}
 				else if(bExecuteFile)
 				{
-					if (theConfig.NtFileExists(launchPath + "\\" + launchXbe)) 
+					if (theConfig.NtFileExists(launchPath + "\\" + launchXbe))
 					{
+						SetInfoPanelRequested(false);
 						theMainMenu.children[0].children[0].theMainMenuLevel.alpha = 0;
 						theLaunchGameLevel.GoTo();
 					}
@@ -2311,13 +2393,13 @@ var bRefreshCache;
 var bHasExtendedPartition;
 var bUseMainMenuAttract;
 var bMainMenuAttractFinish;
-var bFromUpdate;
 var bIsCerbios;
 var bFtpEnabled;
 var bShowInfoPanel;
 var DriveLocations;
 var PartitionLocations;
 var sBuildDate;
+var sBuildChannel;
 var sLauncherMenu;
 var bMainMenuOnAutoSignIn;
 var bInfoPanelLoaded;
@@ -2327,6 +2409,9 @@ var bControlPanelControlsLoaded;
 var bBackgroundMusicPending;
 var sLoadDirOwner;
 var bLoadDirSource;
+var bUpdateCheckPending;
+var bManualUpdateCheck;
+var sUpdateCheckChannel;
 
 // Discord Presence
 var bPresenceEnabled;
@@ -2339,7 +2424,6 @@ var ShowXOnlineInSettings;
 var ShowLauncherInSettings;
 var ShowConfigInSettings;
 var ShowSkinsInSettings;
-var ShowUIXUpdateInSettings;
 var ShowFileManagerInSettings;
 var ShowRebootInSettings;
 var ShowShutdownInSettings;
@@ -2348,7 +2432,8 @@ var CurrentGameBoardAltViewpoint;
 
 function initialize()
 {
-	sBuildDate = "261122"; //Date of commit YYMMDD
+	sBuildDate = "261204"; //Date of commit YYMMDD
+	sBuildChannel = "testing";
 	bLaunchItem = false;
 	bExecuteFile = false;
 	bLoadDir = false;
@@ -2358,7 +2443,6 @@ function initialize()
 	bHDDInitialized = false;
 	bMusicPlayerReady = false;
 	bPlayingCd = false;
-	bFromUpdate = false;
 	ControlPanelOut = false;
 	RightThumb = false;
 	LeftThumb = false;
@@ -2387,6 +2471,8 @@ function initialize()
 	bShowDVDStopBackground = true;
 	bCleanupSpecifiedDrive = false;
 	bNetworkReady = false;
+	bUpdateCheckPending = false;
+	bManualUpdateCheck = false;
 	bInfoPanelLoaded = false;
 	bInfoPanelRequested = false;
 	bBackgroundMusicPending = false;
@@ -2422,14 +2508,42 @@ function initialize()
 	PlaylistInfo = new Settings;
 	bIsCerbios = (theConfig.GetROMVersion() == "1.00.8008.135");
 	version.file = "T:\\version";
-	version.SetValue("version","0.6." + sBuildDate);
 	PlaylistInfo.file = "T:\\PlaylistInfo.xbx";    
 	ConfigFolder = "T:\\UIXLite\\";
 	ConfigFile.file = ConfigFolder + "config.ini";
 	CacheFile.file = ConfigFolder + "cache.ini";
-	XlateFile.file = ConfigFolder + "xlate.ini";
 	TitleNamesFile.file = ConfigFolder + "TitleNames.ini";
+	XlateFile.file = ConfigFolder + "xlate.ini";
 	
+	var migrationComplete = true;
+	if(theConfig.FileExists("Y:\\Update"))
+	{
+		var stagedConfigFolder = "Y:\\Update\\TDATA\\fffe0000\\UIXLite";
+		if(theConfig.FileExists(stagedConfigFolder))
+		{
+			migrationComplete = ApplyLegacyUpdate(stagedConfigFolder + "\\",ConfigFolder,false);
+			if(migrationComplete) migrationComplete = theConfig.DeleteDir("Y:\\Update");
+		}
+		else
+		{
+			migrationComplete = ApplyLegacyUpdate("Y:\\Update\\",ConfigFolder,false);
+		}
+	}
+	if(migrationComplete)
+	{
+		if(theConfig.FileExists("Y:\\UIX Configs\\config.ini") |
+			theConfig.FileExists("Y:\\UIX Configs\\TitleNames.ini") |
+			theConfig.FileExists("Y:\\UIX Configs\\Skins"))
+		{
+			migrationComplete = MigrateV05();
+		}
+
+		if(migrationComplete)
+		{
+			version.SetValue("version","0.6." + sBuildDate);
+			version.SetValue("Channel",sBuildChannel);
+		}
+	}
 	EnsureConfigDefaults();
 	thcorb = (GetSavedValue("default","MainOrbStyle") == "tHc");
 	bUseREZN8Menu = (GetSavedValue("default","MainOrbStyle") == "REZN8");
@@ -2448,7 +2562,6 @@ function initialize()
 	ShowConfigInSettings = GetSavedBooleanValue("ShowInSettings","Configuration");
 	ShowSkinsInSettings = GetSavedBooleanValue("ShowInSettings","Skins");
 	ShowFileManagerInSettings = GetSavedBooleanValue("ShowInSettings","FileManager");
-	ShowUIXUpdateInSettings = GetSavedBooleanValue("ShowInSettings","UIXUpdate");
 	ShowRebootInSettings = GetSavedBooleanValue("ShowInSettings","Reboot");
 	ShowShutdownInSettings = GetSavedBooleanValue("ShowInSettings","Shutdown");
 	
@@ -2554,27 +2667,7 @@ function MainInitPart3()
 		nSettingArea = theConfig.GetLaunchParameter1();
 		EnableInput(true);
 		EnableAmbientAudio();
-		if (nSettingArea == 32)
-		{
-			bFromUpdate = true;
-			bBackToLauncher = false;
-			if (ShowUIXUpdateInSettings != true)
-			{
-				if(bUseREZN8Menu)
-				{
-					theMainMenu.GoTo();
-				}
-				else
-				{
-					GoToLauncher();
-				}
-				return;
-			}
-			else
-			{
-				nCurMainMenuItem = 4;
-			}
-		}
+		nCurMainMenuItem = 4;
 		GoToSettings();
 		return;
 	}
@@ -4045,6 +4138,8 @@ DEF theLaunchGameLevel Level
 			else
 			{
 				launch(launchXbe, launchPath);
+				g_bAboutToLaunchGame = false;
+				Reload();
 			}
 		}
 	}    
@@ -4067,7 +4162,6 @@ function QuickLaunch(x)
 {
 	LeftTrigger  = false;
 	RightTrigger = false;
-	SetInfoPanelRequested(false);
 	
 	var button = x;
 	var a = GetSavedValue("QuickLaunch","QuickLaunch" + button);
@@ -4115,8 +4209,9 @@ function ExecuteFile(sPath)
 		bExecuteFile = true;
 		bHDDInitialize = true;
 	}
-	else if(theConfig.NtFileExists(launchPath + "\\" + launchXbe)) 
+	else if(theConfig.NtFileExists(launchPath + "\\" + launchXbe))
 	{
+		SetInfoPanelRequested(false);
 		if(g_theMainMenuLoaded) theMainMenu.children[0].children[0].theMainMenuLevel.visible = false;
 		theLaunchGameLevel.GoTo();
 	}
@@ -4393,6 +4488,165 @@ function EnsureDefaultBoolean(section, key, value)
 	}
 }
 
+function ApplyLegacyUpdate(source, destination, keepExisting)
+{
+	var skipStock = keepExisting & (destination == ConfigFolder + "Skins\\");
+	var sourceFolderPath = source.substr(0,source.length() - 1);
+	var folder = new Folder;
+	folder.path = sourceFolderPath;
+	var stagedFiles = new Array;
+	var entryName;
+	var dirs = new Array;
+	for(var fileIndex = 0; fileIndex < folder.files.length(); fileIndex = fileIndex + 1)
+	{
+		entryName = folder.files[fileIndex].name;
+		if(folder.files[fileIndex].type != "") entryName = entryName + "." + folder.files[fileIndex].type;
+		stagedFiles[stagedFiles.length] = entryName;
+	}
+	for(var folderIndex = 0; folderIndex < folder.subFolders.length(); folderIndex = folderIndex + 1)
+	{
+		dirs[dirs.length] = folder.subFolders[folderIndex].name;
+	}
+
+	for(var moveIndex = 0; moveIndex < stagedFiles.length; moveIndex = moveIndex + 1)
+	{
+		entryName = stagedFiles[moveIndex];
+		var lowerName = entryName.toLowerCase();
+		if(((destination == ConfigFolder) & ((lowerName == "config.ini") | (lowerName == "titlenames.ini"))) |
+			(keepExisting & theConfig.FileExists(destination + entryName)))
+		{
+			// Keep user settings and title names owned by the v0.5 migration or the live dashboard.
+			if(theConfig.DeleteFile(source + entryName) == false) return false;
+		}
+		else if(theConfig.Move(source + entryName,destination + entryName) == false) return false;
+	}
+	for(var subfolderIndex = 0; subfolderIndex < dirs.length; subfolderIndex = subfolderIndex + 1)
+	{
+		entryName = dirs[subfolderIndex];
+		var skinFolderName = entryName.toLowerCase();
+		if((skipStock & ((skinFolderName == "stock") | (skinFolderName == "stock2"))) == false)
+		{
+			theConfig.CreateDir(destination + entryName);
+			if(ApplyLegacyUpdate(source + entryName + "\\",destination + entryName + "\\",keepExisting) == false) return false;
+		}
+	}
+	var remaining = new Folder;
+	remaining.path = sourceFolderPath;
+	if(remaining.files.length() > 0) return false;
+	if(skipStock)
+	{
+		for(var remainingIndex = 0; remainingIndex < remaining.subFolders.length(); remainingIndex = remainingIndex + 1)
+		{
+			var remainingName = remaining.subFolders[remainingIndex].name.toLowerCase();
+			if((remainingName != "stock") & (remainingName != "stock2")) return false;
+		}
+		return true;
+	}
+	if(remaining.subFolders.length() > 0) return false;
+	return theConfig.DeleteDir(sourceFolderPath);
+}
+
+function ImportV05Settings(legacy, sectionName, names)
+{
+	legacy.section = sectionName;
+	var keys = Split(names,"|");
+	var success = true;
+	for(var i = 0; i < keys.length; i = i + 1)
+	{
+		var key = keys[i];
+		if(GetSavedValue(sectionName,key) == "")
+		{
+			var value = legacy.GetValue(key);
+			if(value != "")
+			{
+				SetSavedValue(sectionName,key,value);
+				if(GetSavedValue(sectionName,key) != value) success = false;
+			}
+		}
+	}
+	return success;
+}
+
+function RemoveLegacyUpdater(updaterPath)
+{
+	if(theConfig.FileExists(updaterPath))
+	{
+		if(theConfig.GetXbeTitleID(updaterPath) != "") return theConfig.DeleteFile(updaterPath);
+	}
+	return true;
+}
+
+function MigrateV05()
+{
+	var legacyFolder = "Y:\\UIX Configs\\";
+	var legacyConfig = legacyFolder + "config.ini";
+	var legacyTitleNames = legacyFolder + "TitleNames.ini";
+	var titleNames = ConfigFolder + "TitleNames.ini";
+	var legacySkin = "Y:\\xboxdashdata.185ead00\\skin.xip";
+	var legacySkinsFolder = legacyFolder + "Skins";
+	var success = true;
+
+	if(theConfig.FileExists(legacyConfig))
+	{
+		var legacy = new Settings;
+		legacy.file = legacyConfig;
+		if(ImportV05Settings(legacy,"default","MainOrbStyle|ShowInsignia|LauncherOrbIcon|UseMainMenuAttract|UsetHcScreenSaver|UseListUnderlay|AutoLaunchMedia|CurrentSkin") == false) success = false;
+		if(GetSavedValue("default","CurrentSkin") == "")
+		{
+			legacy.section = "Dashboard Settings";
+			var skinName = legacy.GetValue("Current Skin");
+			if(skinName != "")
+			{
+				SetSavedValue("default","CurrentSkin",skinName);
+				if(GetSavedValue("default","CurrentSkin") != skinName) success = false;
+			}
+		}
+		if(ImportV05Settings(legacy,"MainMenu","MainMenuItems|Button1Text|Button1Action|Button2Text|Button2Action|Button3Text|Button3Action|Button4Text|Button4Action|ButtonYXAction|AdvancedMode") == false) success = false;
+		if(ImportV05Settings(legacy,"LauncherMenu","MaxLauncherMenuItems") == false) success = false;
+		var slotCount = StringToNumber(GetSavedValue("LauncherMenu","MaxLauncherMenuItems"));
+		if(slotCount <= 0) slotCount = 8;
+		for(var i = 0; i < slotCount; i = i + 1)
+		{
+			if(ImportV05Settings(legacy,"LauncherMenu","Title" + i + "|Path" + i) == false) success = false;
+		}
+		if(ImportV05Settings(legacy,"ShowInSettings","Memory|Music|XOnline|Launcher|Configuration|Reboot|Shutdown") == false) success = false;
+		if(ImportV05Settings(legacy,"QuickLaunch","QuickLaunchA|QuickLaunchB|QuickLaunchX|QuickLaunchY") == false) success = false;
+		if(ImportV05Settings(legacy,"FTP","Enabled|User|Pass|Port") == false) success = false;
+	}
+	if(theConfig.FileExists(legacyTitleNames))
+	{
+		if(theConfig.FileExists(titleNames) == false)
+		{
+			if(theConfig.Copy(legacyTitleNames,titleNames) == false) success = false;
+		}
+	}
+	if(success == false) return false;
+
+	if(theConfig.FileExists(legacySkinsFolder))
+	{
+		theConfig.CreateDir(ConfigFolder + "Skins");
+		if(ApplyLegacyUpdate(legacySkinsFolder + "\\",ConfigFolder + "Skins\\",true) == false) return false;
+	}
+
+	if(theConfig.FileExists(legacySkin))
+	{
+		if(theConfig.DeleteFile(legacySkin) == false) return false;
+	}
+
+	if(RemoveLegacyUpdater("Y:\\xboxdashdata.185ead00\\update.xip") == false) return false;
+	if(RemoveLegacyUpdater("Y:\\xboxdashdata.185ead00\\toolbox.xip") == false) return false;
+
+	if(theConfig.FileExists("Y:\\UIX Configs"))
+	{
+		if(theConfig.DeleteDir("Y:\\UIX Configs") == false) return false;
+	}
+	if(theConfig.FileExists("Y:\\Discord Presence"))
+	{
+		if(theConfig.DeleteDir("Y:\\Discord Presence") == false) return false;
+	}
+	return true;
+}
+
 function EnsureConfigDefaults()
 {
 	EnsureDefaultValue("default","MainOrbStyle","Stock");
@@ -4418,6 +4672,7 @@ function EnsureConfigDefaults()
 	EnsureDefaultValue("MainMenu","ButtonYXAction","ToggleNoisyCam()");
 	EnsureDefaultBoolean("MainMenu","AdvancedMode",false);
 
+	EnsureDefaultValue("LauncherMenu","MaxLauncherMenuItems","8");
 	EnsureDefaultValue("LauncherMenu","Title0","Applications");
 	EnsureDefaultValue("LauncherMenu","Path0","Applications;Apps");
 	EnsureDefaultValue("LauncherMenu","Title1","Dashboards");
@@ -4442,7 +4697,6 @@ function EnsureConfigDefaults()
 	EnsureDefaultBoolean("ShowInSettings","Configuration",true);
 	EnsureDefaultBoolean("ShowInSettings","Skins",true);
 	EnsureDefaultBoolean("ShowInSettings","FileManager",true);
-	EnsureDefaultBoolean("ShowInSettings","UIXUpdate",false);
 	EnsureDefaultBoolean("ShowInSettings","Reboot",true);
 	EnsureDefaultBoolean("ShowInSettings","Shutdown",true);
 	
@@ -4451,6 +4705,7 @@ function EnsureConfigDefaults()
 	EnsureDefaultValue("QuickLaunch","QuickLaunchX","");
 	EnsureDefaultValue("QuickLaunch","QuickLaunchY","");
 
+	EnsureDefaultBoolean("Updates", "CheckAtStartup", true);
 	EnsureDefaultBoolean("NTP","Enabled",true);
 	EnsureDefaultValue("NTP","Server","time.nist.gov");
 	EnsureDefaultValue("NTP","Port","123");
