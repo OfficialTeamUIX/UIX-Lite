@@ -4,7 +4,7 @@
 #include "rsa_verify.h"
 #include "signed_release.h"
 #ifndef UIX_SIGNED_CHANNEL
-#include "../src/update_channel.h"
+#include "../../src/update_channel.h"
 static char update_config[UPDATE_CONFIG_LIMIT + 1];
 #endif
 #ifdef UIX_SIGNED_APPLY

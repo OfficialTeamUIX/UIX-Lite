@@ -53,6 +53,8 @@ dashboard files under
 `--no-video720p` in Python or clear **Enable 720p** in VisualXIP when using the
 bundled patch.
 
+The native updater and bundled xUnzip2 sources are in [src](src).
+
 To generate a VXP for the Python and VisualXIP patchers:
 
 ```text

@@ -13,6 +13,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 from release_signing import openssl, rsa_modulus
 from installer_xlate import add_installer_translations
 from retail_restore_build import prepare_retail_restore
+SOURCE = HERE / "src"
 RETAIL = HERE.parent / "update.xbe"
 OUTPUT = HERE / "update_uixdownload_xtl.xbe"
 CODE_VA = 0x235000
@@ -310,8 +311,8 @@ def build(argv=None, prog=None):
     temporary = tempfile.TemporaryDirectory(prefix="uix-update-")
     work = pathlib.Path(temporary.name)
     port = work / "xunzip"
-    shutil.copytree(HERE / "xunzip", port)
-    sources = [HERE / (name + ".c") for name in ("probe", "sha256", "xunzip_runtime")]
+    shutil.copytree(SOURCE / "xunzip", port)
+    sources = [SOURCE / (name + ".c") for name in ("probe", "sha256", "xunzip_runtime")]
     sources.extend(port / (name + ".c") for name in
                    ("unzip", "inflate", "inffast", "inftrees", "zutil", "crc32", "adler32"))
     if args.retail_restore:
@@ -330,7 +331,7 @@ def build(argv=None, prog=None):
             "static const unsigned char signed_modulus[256] = {\n" +
             "".join("    " + ",".join(f"0x{b:02x}" for b in modulus[i:i+16]) + ",\n"
                     for i in range(0, 256, 16)) + "};\n", encoding="ascii")
-        sources.append(HERE / "rsa_verify.c")
+        sources.append(SOURCE / "rsa_verify.c")
     elif args.selective or args.self_replace_test:
         release = args.release_dir or HERE.parent / "TeamUIX.net-upload/uix-lite/releases/0.6-testing"
         if args.apply_test and not args.apply_plan and hashlib.sha256((release / "manifest.ini").read_bytes()).hexdigest() != (
