@@ -305,7 +305,7 @@ feature table, skin paths, examples, and build details.
 
 The [updater patcher](update/README.md) builds the UIX Lite Installer from a retail 5960 `update.xbe`.
 
-## Signed dashboard update check
+### Signed dashboard update check
 
 Packages signed by a different key
 require a dashboard checker and updater built to trust that key. To build a
