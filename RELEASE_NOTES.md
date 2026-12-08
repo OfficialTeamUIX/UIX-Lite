@@ -39,9 +39,7 @@ VisualXIP.
 - Setup shows progress during the installation check, verification, staging,
   and apply, and displays localized prompts and results.
 - Upgrades import legacy settings, title names, and custom skins. An existing
-  skin selection takes precedence over the imported selection. Stock is the
-  fallback. Updates replace the bundled `Stock.ini` and preserve an existing
-  `Stock2.ini`.
+  skin selection takes precedence over the imported selection.
 - After a verified commit and completed migration, setup cleans up staging,
   backups, and transaction logs. Interrupted transactions retain the verified
   backups needed for recovery. The standalone installer offers recovery when
@@ -195,9 +193,6 @@ supported retail XBE before making changes.
 
 - Corrected XIP signature-hook control flow that could corrupt execution and
   cause non-English dashboards or modified XIPs to boot-loop.
-- Confirmed English and Japanese startup on both xemu and real hardware after
-  the fix; the translation set also includes German, French, Spanish, Italian,
-  Korean, Traditional Chinese, and Portuguese.
 - Moved FTP startup until after dashboard drive mapping and configuration paths
   are available.
 - Fixed FTP enable/disable parsing, upload failure handling, timestamps,
