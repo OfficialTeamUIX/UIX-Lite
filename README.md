@@ -62,9 +62,13 @@ replace.
 1. Extract `UIX Lite Installer.zip` and copy the installer folder to the Xbox.
 2. Download the optional versioned `.uixupdate` for the release you want and
    put it beside `default.xbe`. Leave the archive intact.
-3. Launch `default.xbe` and choose **Install or Update UIX Lite**. The installer
-   verifies the local archive and uses it for the UIX Lite payload. The optional
-   original dashboard repair and restore use the separate online 5960 release.
+3. For offline 5960 repair or restore, place the optional
+   `UIX-Lite-Offline-Retail-5960.uixrestore` beside the updated installer’s
+   `default.xbe`. Leave the archive intact.
+4. Launch `default.xbe` and choose **Install or Update UIX Lite**. The installer
+   verifies the local UIX Lite archive and offers to repair original 5960 files
+   if needed. To restore 5960 offline, choose **Restore MS Dash 5960**. That
+   option requires only the `.uixrestore` archive.
 
 The installer checks the current installation first, then shows progress through
 release verification, staging, and apply. When upgrading from v0.5 or an early

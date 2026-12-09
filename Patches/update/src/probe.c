@@ -955,6 +955,12 @@ int STDCALL patch_begin_update(void* entries, void* context, DWORD count,
         }
         local_task = local_release || setup_action == SETUP_RECOVER_UIX ||
                      setup_action == SETUP_RECOVER_RETAIL;
+#ifdef UIX_TRUSTED_INSTALLER
+        if (setup_action == SETUP_RESTORE) {
+            char path[sizeof(local_release_root) + sizeof(retail_archive_name)];
+            local_task = find_retail_archive(path, sizeof(path)) != 0;
+        }
+#endif
 #else
         local_release = find_local_release();
         local_task = local_release != 0;

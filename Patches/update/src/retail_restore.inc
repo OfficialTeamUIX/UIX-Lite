@@ -236,6 +236,41 @@ static int retail_recovery_is_repair(void)
 }
 #endif
 
+#if defined(UIX_COMBINED_INSTALLER) && defined(UIX_TRUSTED_INSTALLER)
+static const char retail_archive_name[] = "UIX-Lite-Offline-Retail-5960.uixrestore";
+
+/* Negative means a local path could not be read. Let the worker report it
+   without trying to start the stock Live download task. */
+static int find_retail_archive(char* path, DWORD capacity)
+{
+    if (!installer_standalone || !set_local_release_root() ||
+        !local_release_path(path, capacity, retail_archive_name)) return 0;
+    return native_exists(path);
+}
+
+static void* open_retail_archive(const char* path, int32_t* size)
+{
+    return open_archive_with_limit(path, size, 268435456u);
+}
+
+static unzFile retail_zip(const char* path, ZIPFILE* state)
+{
+    return unzOpen(path, 0, 0, state, open_retail_archive, stage_read, stage_seek, stage_close);
+}
+
+static int validate_retail_archive(const char* path)
+{
+    ZIPFILE state;
+    unzFile zip = retail_zip(path, &state);
+    if (!zip) return 0;
+    /* The build verifies the signature with the retail key and pins both
+       files by hash. Offline setup accepts exactly this signed manifest. */
+    int ok = read_local_zip(zip, "manifest.ini", RETAIL_MANIFEST_SIZE, RETAIL_MANIFEST_HASH, 0, 0) &&
+             read_local_zip(zip, "manifest.sig", 256, RETAIL_MANIFEST_SIG_HASH, 0, 0);
+    return unzClose(zip) == UNZ_OK && ok;
+}
+#endif
+
 static DWORD retail_transaction(int recovery, const BYTE* repair)
 {
     static char manifest_record[] = RETAIL_MANIFEST_HASH;
@@ -300,12 +335,20 @@ static DWORD retail_transaction(int recovery, const BYTE* repair)
 #ifndef UIX_RETAIL_RECOVERY
     (void)recovery;
     if (dashboard_layout(&retail_plan.alternate_dashboard) == INSTALLER_UNKNOWN) return 32;
-    static char served_manifest[RETAIL_MANIFEST_SIZE];
-    const char* manifest_url = "releases/retail-5960/manifest.ini";
-    int fetched = fetch_file(manifest_url, RETAIL_MANIFEST_SIZE, RETAIL_MANIFEST_HASH, served_manifest, 0);
-    if (!fetched && http_wait == 0)
-        fetched = fetch_file(manifest_url, RETAIL_MANIFEST_SIZE, RETAIL_MANIFEST_HASH, served_manifest, 0);
-    if (!fetched) { log_http_failure(manifest_url); return 13; }
+#if defined(UIX_COMBINED_INSTALLER) && defined(UIX_TRUSTED_INSTALLER)
+    char archive_path[sizeof(local_release_root) + sizeof(retail_archive_name)];
+    int offline = find_retail_archive(archive_path, sizeof(archive_path));
+    if (offline < 0 || (offline && !validate_retail_archive(archive_path))) return 13;
+    if (!offline)
+#endif
+    {
+        const char* manifest_url = "releases/retail-5960/manifest.ini";
+        static char served_manifest[RETAIL_MANIFEST_SIZE];
+        int fetched = fetch_file(manifest_url, RETAIL_MANIFEST_SIZE, RETAIL_MANIFEST_HASH, served_manifest, 0);
+        if (!fetched && http_wait == 0)
+            fetched = fetch_file(manifest_url, RETAIL_MANIFEST_SIZE, RETAIL_MANIFEST_HASH, served_manifest, 0);
+        if (!fetched) { log_http_failure(manifest_url); return 13; }
+    }
     HANDLE directory;
     int status = open_live(&directory, RETAIL_STORE, 1);
     if (status >= 0) {
@@ -385,8 +428,20 @@ static DWORD retail_transaction(int recovery, const BYTE* repair)
             retail_digits(url + sizeof(url) - 8, i - RETAIL_REMOVE_COUNT);
             retail_digits(staged + sizeof(RETAIL_STORE) - 1 + 4, i);
             if (!native_create(&file, staged, 0)) return 5;
-            int ok = fetch_file(url, spec->size, spec->digest, 0, file);
-            if (!ok) log_http_failure(url);
+            int ok;
+#if defined(UIX_COMBINED_INSTALLER) && defined(UIX_TRUSTED_INSTALLER)
+            if (offline) {
+                ZIPFILE state;
+                unzFile zip = retail_zip(archive_path, &state);
+                ok = zip && read_local_zip(zip, url + sizeof("releases/retail-5960/") - 1,
+                                           spec->size, spec->digest, 0, file);
+                if (zip && unzClose(zip) != UNZ_OK) ok = 0;
+            } else
+#endif
+            {
+                ok = fetch_file(url, spec->size, spec->digest, 0, file);
+                if (!ok) log_http_failure(url);
+            }
             int close_ok = (ok ? flush_handle(file) : 0);
             if (NtClose_(file) != 0 || !close_ok || !digest_file(staged, 1, spec->size, spec->digest)) return 15;
         }

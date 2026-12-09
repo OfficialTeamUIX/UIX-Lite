@@ -1,6 +1,7 @@
 import argparse
 import configparser
 import hashlib
+import json
 import pathlib
 import re
 import struct
@@ -8,16 +9,23 @@ import subprocess
 import shutil
 import tempfile
 import sys
+import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-from release_signing import openssl, rsa_modulus
-from installer_xlate import add_installer_translations
-from retail_restore_build import prepare_retail_restore
+from helpers.release_signing import openssl, rsa_modulus
+from helpers.installer_strings import COMPLETION, KEYS, RECOVERY, REPAIR, STRINGS, UPDATE_CONFIRMATION
+from build_retail_5960_release import ARCHIVE_HASH, DASH_HASH, ROOT_DIRS, ROOT_FILES, RETAIL_COMPONENT, SHA256
 SOURCE = HERE / "src"
 RETAIL = HERE.parent / "update.xbe"
 OUTPUT = HERE / "update_uixdownload_xtl.xbe"
 CODE_VA = 0x235000
 EXPECTED_SHA256 = "7afc6a94ff065f321f50cb40ba7023766cad4f6de46af96fba85170192a79e36"
+
+
+VXP_MAGIC = b"UXUPVXP1"
+VXP_MAX_SIZE = 8 * 1024 * 1024
+VXP_RETAIL_HASH = bytes.fromhex(EXPECTED_SHA256)
+DEFAULT_VXP = HERE / "bin" / "update-uixlite.vxp"
 
 
 def align(value, boundary):
@@ -113,6 +121,112 @@ def prepare_selective_release(release, build_dir, apply_plan=False, signed=False
             rows.append(f'    {{"{escaped}", "{file_digest.lower()}", {size}u, {order}u, {int(policy == "IfMissing")}}},')
         (build_dir / "apply_release.h").write_text("\n".join(rows) + "\n", encoding="ascii")
     print(f"Selective release: {version}, {count} files, manifest SHA-256 {digest}")
+
+
+def prepare_retail_restore(release, key, port):
+    manifest = release / "manifest.ini"
+    raw = manifest.read_bytes()
+    signature = release / "manifest.sig"
+    openssl("dgst", "-sha256", "-verify", key, "-signature", signature, manifest)
+    signature_bytes = signature.read_bytes()
+    if len(signature_bytes) != 256:
+        raise ValueError("expected an RSA-2048 retail manifest signature")
+    signature_digest = hashlib.sha256(signature_bytes).hexdigest()
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.read_string(raw.decode("ascii"))
+    meta = cfg["Restore"]
+    if (len(raw) > 65536 or meta["Product"] != "Retail-5960" or
+            meta["FormatVersion"] != "1" or meta["SignatureMode"] != "RSASHA256" or
+            meta["ArchiveSHA256"] != ARCHIVE_HASH):
+        raise ValueError("unsupported retail restore manifest")
+    count, removals = meta.getint("FileCount"), meta.getint("RemoveCount")
+    if not 0 < count <= 256 or not 0 <= removals <= 100:
+        raise ValueError("retail restore manifest exceeds transaction slot capacity")
+    writes, deletes, seen = [], [], set()
+    for index in range(count + removals):
+        remove = index >= count
+        row = cfg[f"Remove{index-count}" if remove else f"File{index}"]
+        dest = row["Destination"]
+        path = dest[3:].lower().split("\\")
+        d = dest.lower()
+        if dest[:3] not in ("C:\\", "E:\\") or d in seen or len(dest) > 150 or any(
+                not RETAIL_COMPONENT.fullmatch(p) or p.endswith((".", " ")) for p in path):
+            raise ValueError(f"unsafe or duplicate restore destination: {dest}")
+        seen.add(d)
+        if remove:
+            if not ((len(path) == 2 and d.startswith("c:\\xboxdashdata.185ead00\\") and d.endswith(".xip")) or
+                    d.startswith("e:\\tdata\\fffe0000\\uixlite\\")):
+                raise ValueError(f"unsupported removal: {dest}")
+            policy, hashes = row["Policy"], row["OwnedSHA256"].lower().split(",")
+            if policy not in ("Owned", "OptionalSettings") or not all(SHA256.fullmatch(h) for h in hashes):
+                raise ValueError(f"invalid ownership record: {dest}")
+            deletes.append((dest, ",".join(hashes), 0, 2 if policy == "OptionalSettings" else 1))
+        else:
+            size, digest = row.getint("Size"), row["SHA256"]
+            dash = d == "c:\\xboxdash.xbe"
+            if (dest[0] != "C" or not (path[0] in ROOT_FILES if len(path) == 1 else path[0] in ROOT_DIRS) or
+                    row["Source"] != f"payload/file{index:03}.bin" or not 0 < size <= 67108864 or
+                    not SHA256.fullmatch(digest) or dash != (index == count - 1) or
+                    row.getint("InstallOrder") != (100 if dash else 20) or (dash and digest != DASH_HASH)):
+                raise ValueError(f"unsupported retail payload: {dest}")
+            writes.append((dest, digest.lower(), size, 0))
+    # Deletions are first, and xboxdash.xbe is last. The download index is
+    # the transaction index minus the number of removal candidates.
+    digest = hashlib.sha256(raw).hexdigest()
+    rows = [f'    {{{json.dumps(dest)}, {json.dumps(hashes)}, {size}u, {policy}}},'
+            for dest, hashes, size, policy in deletes + writes]
+    (port / "retail_restore_release.h").write_text(
+        f'#define RETAIL_MANIFEST_SIZE {len(raw)}u\n#define RETAIL_MANIFEST_HASH "{digest}"\n'
+        f'#define RETAIL_MANIFEST_SIG_HASH "{signature_digest}"\n'
+        f'#define RETAIL_REMOVE_COUNT {removals}u\n'
+        "static const RetailSpec retail_specs[] = {\n" +
+        "\n".join(rows) + "\n};\n", encoding="ascii")
+
+
+def add_installer_translations(data, table_off, base):
+    """Use space from comments while keeping section offsets and sizes fixed."""
+    changed = set()
+    for index, (language, (menu, install, restore, question, buttons)) in enumerate(STRINGS.items(), 11):
+        entry = table_off + index * 0x38
+        raw, size, name = struct.unpack_from("<III", data, entry + 12)
+        name_start = name - base
+        expected_name = (language + "Xlate\0").encode("ascii")
+        if data[name_start:name_start + len(expected_name)] != expected_name:
+            raise SystemExit(f"unexpected Xlate section: {language}")
+        top = data[raw:raw + size].decode("utf-16")
+        header, remainder = top.split("\r\n", 1)
+        comments, strings = remainder.split('; Global Strings', 1)
+        if not header.startswith("[Strings]") or any(
+                line.strip() and not line.lstrip().startswith(";") for line in comments.splitlines()):
+            raise SystemExit(f"unexpected Xlate preamble: {language}")
+
+        title, first, second, instruction = menu
+        menu_value = f"{title}||1. {first}|2. {second}|||{instruction}"
+        paragraph = "||"
+        values = (menu_value, install + paragraph + question, restore + paragraph + question,
+                  *buttons, *COMPLETION[language], *RECOVERY[language], *REPAIR[language],
+                  UPDATE_CONFIRMATION[language] + paragraph + question)
+        if len(values) != len(KEYS):
+            raise SystemExit(f"missing installer translation: {language}")
+        added = "".join(f'{key}="{value}"\r\n' for key, value in zip(KEYS, values)).encode("utf-16le")
+        spare = len(comments.encode("utf-16le"))
+        retained = []
+        for line in ('; Global Strings' + strings).splitlines(keepends=True):
+            encoded = line.encode("utf-16le")
+            if spare < len(added) + 6 and line.lstrip().startswith(";"):
+                spare += len(encoded)
+            else:
+                retained.append(encoded)
+        start = raw + 2 + len((header + "\r\n").encode("utf-16le"))
+        if len(added) + 6 > spare:
+            raise SystemExit(f"installer messages exceed Xlate comment space: {language}")
+        padding = b";\0" + b" \0" * ((spare - len(added) - 6) // 2) + b"\r\0\n\0"
+        payload = added + padding + b"".join(retained)
+        if len(payload) != raw + size - start:
+            raise SystemExit(f"installer messages changed Xlate section size: {language}")
+        data[start:raw + size] = payload
+        changed.add(entry)
+    return changed
 
 
 def build(argv=None, prog=None):
@@ -499,6 +613,78 @@ def build(argv=None, prog=None):
     print("sha256", hashlib.sha256(data).hexdigest().upper())
 
 
+def apply_delta(retail, delta):
+    if len(delta) < 76 or len(delta) > VXP_MAX_SIZE or delta[:8] != VXP_MAGIC:
+        raise ValueError("Invalid updater patch payload")
+    if delta[8:40] != VXP_RETAIL_HASH or hashlib.sha256(retail).digest() != VXP_RETAIL_HASH:
+        raise ValueError("Unsupported retail update.xbe")
+    size, = struct.unpack_from("<I", delta, 72)
+    if not len(retail) <= size <= VXP_MAX_SIZE:
+        raise ValueError("Invalid updater output size")
+    patched = bytearray(retail)
+    patched.extend(bytes(size - len(retail)))
+    cursor = 76
+    end = 0
+    while cursor < len(delta):
+        if len(delta) - cursor < 8:
+            raise ValueError("Truncated updater patch record")
+        offset, count = struct.unpack_from("<II", delta, cursor)
+        cursor += 8
+        if not count or offset < end or offset + count > size or count > len(delta) - cursor:
+            raise ValueError("Invalid updater patch record")
+        end = offset + count
+        patched[offset:end] = delta[cursor:cursor + count]
+        cursor += count
+    if hashlib.sha256(patched).digest() != delta[40:72]:
+        raise ValueError("Patched updater SHA-256 mismatch")
+    return patched
+
+
+def apply_package(argv=None, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description="Apply the prebuilt UIX Lite updater patch package.")
+    parser.add_argument("input", type=pathlib.Path)
+    parser.add_argument("output", type=pathlib.Path)
+    parser.add_argument("--package", type=pathlib.Path, default=DEFAULT_VXP)
+    args = parser.parse_args(argv)
+    try:
+        if args.input.resolve() == args.output.resolve() or (
+                args.output.exists() and args.input.samefile(args.output)):
+            raise ValueError("Input and output must differ")
+        with zipfile.ZipFile(args.package) as archive:
+            entries = archive.infolist()
+            if len(entries) != 1 or entries[0].filename != "updater.delta" or entries[0].file_size > VXP_MAX_SIZE:
+                raise ValueError("Invalid updater patch package")
+            output = apply_delta(args.input.read_bytes(), archive.read(entries[0]))
+        args.output.write_bytes(output)
+    except (ValueError, OSError, zipfile.BadZipFile) as error:
+        parser.exit(1, f"{error}\n")
+    print(f"{args.output}: {hashlib.sha256(output).hexdigest()}")
+
+
+def make_package(argv=None, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description="Create an updater VXP from retail and compiled updater XBEs.")
+    parser.add_argument("retail", type=pathlib.Path)
+    parser.add_argument("patched", type=pathlib.Path)
+    parser.add_argument("output", type=pathlib.Path)
+    args = parser.parse_args(argv)
+    retail, patched = args.retail.read_bytes(), args.patched.read_bytes()
+    if not len(retail) <= len(patched) <= VXP_MAX_SIZE or not patched.startswith(b"XBEH"):
+        parser.error("invalid patched updater")
+    delta = bytearray(VXP_MAGIC + VXP_RETAIL_HASH + hashlib.sha256(patched).digest() + struct.pack("<I", len(patched)))
+    for offset in range(0, len(patched), 4096):
+        block = patched[offset:offset + 4096]
+        if block != retail[offset:offset + len(block)].ljust(len(block), bytes(1)):
+            delta.extend(struct.pack("<II", offset, len(block)))
+            delta.extend(block)
+    if apply_delta(retail, delta) != patched:
+        parser.error("package verification failed")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(args.output, "w") as archive:
+        entry = zipfile.ZipInfo("updater.delta")
+        entry.compress_type = zipfile.ZIP_DEFLATED
+        archive.writestr(entry, delta)
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     commands = {
@@ -519,10 +705,8 @@ def main(argv=None):
     if command == "build":
         build(options, prog=prog)
     elif command == "apply":
-        from patch import main as apply_package
         apply_package(options, prog=prog)
     elif command == "package":
-        from make_package import main as make_package
         make_package(options, prog=prog)
     elif command.startswith("-"):
         build(args)

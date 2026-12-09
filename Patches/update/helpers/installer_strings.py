@@ -1,7 +1,5 @@
 """Text for the standalone installer, in retail Xlate section order."""
 
-import struct
-
 
 KEYS = ("UIX_SETUP_MENU", "UIX_SETUP_INSTALL", "UIX_SETUP_RESTORE",
         "UIX_SETUP_ONE", "UIX_SETUP_TWO", "UIX_SETUP_EXIT",
@@ -243,49 +241,3 @@ UPDATE_CONFIRMATION = {
     "TChinese": "將 UIX Lite 更新至目前版本。",
     "Portuguese": "O UIX Lite será atualizado para a versão atual.",
 }
-
-
-def add_installer_translations(data, table_off, base):
-    """Use space from comments while keeping section offsets and sizes fixed."""
-    changed = set()
-    for index, (language, (menu, install, restore, question, buttons)) in enumerate(STRINGS.items(), 11):
-        entry = table_off + index * 0x38
-        raw, size, name = struct.unpack_from("<III", data, entry + 12)
-        name_start = name - base
-        expected_name = (language + "Xlate\0").encode("ascii")
-        if data[name_start:name_start + len(expected_name)] != expected_name:
-            raise SystemExit(f"unexpected Xlate section: {language}")
-        top = data[raw:raw + size].decode("utf-16")
-        header, remainder = top.split("\r\n", 1)
-        comments, strings = remainder.split('; Global Strings', 1)
-        if not header.startswith("[Strings]") or any(
-                line.strip() and not line.lstrip().startswith(";") for line in comments.splitlines()):
-            raise SystemExit(f"unexpected Xlate preamble: {language}")
-
-        title, first, second, instruction = menu
-        menu_value = f"{title}||1. {first}|2. {second}|||{instruction}"
-        paragraph = "||"
-        values = (menu_value, install + paragraph + question, restore + paragraph + question,
-                  *buttons, *COMPLETION[language], *RECOVERY[language], *REPAIR[language],
-                  UPDATE_CONFIRMATION[language] + paragraph + question)
-        if len(values) != len(KEYS):
-            raise SystemExit(f"missing installer translation: {language}")
-        added = "".join(f'{key}="{value}"\r\n' for key, value in zip(KEYS, values)).encode("utf-16le")
-        spare = len(comments.encode("utf-16le"))
-        retained = []
-        for line in ('; Global Strings' + strings).splitlines(keepends=True):
-            encoded = line.encode("utf-16le")
-            if spare < len(added) + 6 and line.lstrip().startswith(";"):
-                spare += len(encoded)
-            else:
-                retained.append(encoded)
-        start = raw + 2 + len((header + "\r\n").encode("utf-16le"))
-        if len(added) + 6 > spare:
-            raise SystemExit(f"installer messages exceed Xlate comment space: {language}")
-        padding = b";\0" + b" \0" * ((spare - len(added) - 6) // 2) + b"\r\0\n\0"
-        payload = added + padding + b"".join(retained)
-        if len(payload) != raw + size - start:
-            raise SystemExit(f"installer messages changed Xlate section size: {language}")
-        data[start:raw + size] = payload
-        changed.add(entry)
-    return changed

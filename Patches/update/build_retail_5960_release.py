@@ -1,14 +1,28 @@
 """Prepare a signed, per-file retail 5960 restore release."""
 import argparse
 import configparser
+import hashlib
 from pathlib import Path
 import re
 import stat
 import tempfile
 import zipfile
 
-from build_teamuix_release import COMPONENT, FATX_RESERVED, hash_file, ini_bytes
-from release_signing import openssl, sign, validate_signing_key
+from helpers.release_signing import openssl, sign, validate_signing_key
+
+
+COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,41}\Z")
+FATX_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
+                 *(f"lpt{i}" for i in range(1, 10))}
+
+
+def hash_file(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest().upper()
+
+
+def ini_bytes(lines):
+    return ("\r\n".join(lines) + "\r\n").encode("ascii")
 
 
 ARCHIVE_HASH = "50FE08DA820BA1A037744AD2F31D1D674652C1AC9ACD9472F7BE4C5C3171795F"
@@ -79,7 +93,63 @@ def removal_entries(manifests, retail):
     return [removals[key] for key in sorted(removals)]
 
 
-def build(archive_path, output, key, ownership):
+def write_offline_archive(release, output, metadata=None):
+    metadata = release if metadata is None else metadata
+    manifest = metadata / "manifest.ini"
+    signature = metadata / "manifest.sig"
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.read_string(manifest.read_text(encoding="ascii"))
+    meta = cfg["Restore"]
+    count = meta.getint("FileCount")
+    if (meta["Product"] != "Retail-5960" or meta["FormatVersion"] != "1" or
+            meta["SignatureMode"] != "RSASHA256" or meta["ArchiveSHA256"] != ARCHIVE_HASH or
+            not 0 < count <= 256 or signature.stat().st_size != 256):
+        raise ValueError("expected a signed retail 5960 manifest")
+    expected = {"manifest.ini": (manifest.stat().st_size, hash_file(manifest)),
+                "manifest.sig": (256, hash_file(signature))}
+    for i in range(count):
+        row = cfg[f"File{i}"]
+        name = f"payload/file{i:03}.bin"
+        size, digest = row.getint("Size"), row["SHA256"]
+        if row["Source"] != name or not 0 < size <= 67108864 or not SHA256.fullmatch(digest):
+            raise ValueError(f"invalid retail manifest entry: {name}")
+        if (release / name).stat().st_size != size:
+            raise ValueError(f"retail payload size mismatch: {name}")
+        expected[name] = (size, digest.upper())
+    with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED, allowZip64=False) as archive:
+        for name in expected:
+            archive.write((release if name.startswith("payload/") else metadata) / name, name)
+    if output.stat().st_size > 268435456:
+        raise ValueError("retail offline archive exceeds the installer's 256 MiB limit")
+    with zipfile.ZipFile(output) as archive:
+        if archive.namelist() != list(expected):
+            raise ValueError("retail offline archive has an invalid file list")
+        for name, (size, digest) in expected.items():
+            with archive.open(name) as stream:
+                if (archive.getinfo(name).file_size != size or
+                        hashlib.file_digest(stream, "sha256").hexdigest().upper() != digest):
+                    raise ValueError(f"retail offline archive verification failed: {name}")
+
+
+def package_signed_release(release, public_key, output):
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / "UIX-Lite-Offline-Retail-5960.uixrestore"
+    if target.exists():
+        raise FileExistsError(target)
+    with tempfile.TemporaryDirectory(dir=output) as work:
+        # Snapshot the metadata so the verified bytes are the ones archived.
+        staging = Path(work)
+        for name in ("manifest.ini", "manifest.sig"):
+            (staging / name).write_bytes((release / name).read_bytes())
+        openssl("dgst", "-sha256", "-verify", public_key, "-signature",
+                staging / "manifest.sig", staging / "manifest.ini")
+        archive = staging / target.name
+        write_offline_archive(release, archive, metadata=staging)
+        archive.rename(target)
+    print(f"Created {target}")
+
+
+def build(archive_path, output, key, ownership, offline=False):
     if hash_file(archive_path) != ARCHIVE_HASH:
         raise ValueError("archive SHA-256 does not match the validated retail 5960 ZIP")
     validate_signing_key(key)
@@ -123,19 +193,32 @@ def build(archive_path, output, key, ownership):
             public_key.write_bytes(openssl("pkey", "-in", key, "-pubout"))
             openssl("dgst", "-sha256", "-verify", public_key, "-signature", signature_path,
                     release / "manifest.ini")
+            if offline:
+                write_offline_archive(release, tree / "UIX-Lite-Offline-Retail-5960.uixrestore")
             tree.rename(output)
     print(f"Created {output} with {len(entries)} retail payloads and {len(removals)} removal candidates")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--archive", type=Path, help="original verified 5960 ZIP")
+    source.add_argument("--signed-release", type=Path, help="package an existing signed retail release directory")
+    parser.add_argument("--public-key", type=Path, help="verify --signed-release with this key")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--signing-key", type=Path, required=True)
-    parser.add_argument("--ownership-manifest", type=Path, action="append", required=True)
+    parser.add_argument("--signing-key", type=Path)
+    parser.add_argument("--ownership-manifest", type=Path, action="append")
+    parser.add_argument("--offline", action="store_true", help="also create UIX-Lite-Offline-Retail-5960.uixrestore")
     args = parser.parse_args()
     try:
-        build(args.archive, args.output, args.signing_key, args.ownership_manifest)
+        if args.signed_release:
+            if not args.public_key or args.signing_key or args.ownership_manifest or args.offline:
+                parser.error("--signed-release requires --public-key and produces only the offline archive")
+            package_signed_release(args.signed_release, args.public_key, args.output)
+        else:
+            if not args.signing_key or not args.ownership_manifest or args.public_key:
+                parser.error("--archive requires --signing-key and --ownership-manifest")
+            build(args.archive, args.output, args.signing_key, args.ownership_manifest, args.offline)
     except (OSError, ValueError, KeyError, configparser.Error, zipfile.BadZipFile) as exc:
         parser.exit(1, f"{exc}\n")
 

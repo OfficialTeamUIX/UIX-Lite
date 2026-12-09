@@ -7,9 +7,9 @@ from UIX Lite or as a standalone installer and recovery tool.
 
 - A modified Xbox or an xemu setup with an original 5960 dashboard or a
   supported UIX Lite installation.
-- An Xbox network connection for online updates, original dashboard repair,
-  and restore. Offline UIX Lite installation uses the signed archive beside
-  the installer XBE.
+- An Xbox network connection for online installation, updates, repair, and
+  restore. Offline setup uses the applicable signed archive beside the
+  standalone installer XBE.
 - To apply the bundled patch, use Python 3 or a VisualXIP build with updater
   patch support, and a working copy of the original 5960 `update.xbe`.
 - To rebuild the patch from source, use Python 3, LLVM for Windows, OpenSSL,
@@ -27,9 +27,9 @@ python build.py apply ../update.xbe update-patched.xbe
 ```
 
 In VisualXIP, choose **Tools → Patch update.xbe** and select the original XBE.
-VisualXIP uses its bundled patch by default. To use a separate VXP, select it
-in the patcher or pass `--package` to `build.py apply`. Both patchers verify the
-original input and the patched output.
+`build.py apply` uses `bin/update-uixlite.vxp`. VisualXIP uses its embedded
+patch. To use another VXP, select it in VisualXIP or pass `--package` to
+`build.py apply`. Both patchers verify the original input and patched output.
 
 ### Rebuild from source
 
@@ -43,17 +43,18 @@ python build.py build --signed-key teamuix-release-public.pem --retail-key retai
 
 The default input is `../update.xbe`. Use `--input` for another copy of the
 original XBE or `--with-retail-restore` for a different manifest directory.
-`build_teamuix_retail.py` prepares the signed retail release from a verified
+`build_retail_5960_release.py` prepares the signed retail release from a verified
 5960 archive. The updater build uses only public verification keys.
 
 Release builds include standalone installation and recovery, signed per-file
 updates, and original 5960 repair and restore. Audio plays from the installed
-dashboard files under
-`C:\Audio`. The 720p patch respects the console’s video settings. Pass
+dashboard files under `C:\Audio`. The 720p patch is included by default and
+respects the console’s video settings. Pass
 `--no-video720p` in Python or clear **Enable 720p** in VisualXIP when using the
 bundled patch.
 
-The native updater and bundled xUnzip2 sources are in [src](src).
+The native updater and bundled xUnzip2 sources are in [src](src). The signing
+helper and installer translation tables are in [helpers](helpers).
 
 To generate a VXP for the Python and VisualXIP patchers:
 
@@ -105,7 +106,26 @@ update, accept the prompt to open the updater and confirm when asked.
    `.uixupdate` archive intact.
 2. Launch `default.xbe` and select **Install or Update UIX Lite**. If several
    archives are present, the installer chooses the newest compatible signed
-   build for the configured channel. Stable is the default.
+   release.
+3. For offline original dashboard repair or restore, also place
+   `UIX-Lite-Offline-Retail-5960.uixrestore` beside `default.xbe` before
+   launching the installer. The archive must match the signed 5960 manifest
+   built into this installer. Leave it intact. To restore 5960 without
+   installing UIX Lite, choose **Restore MS Dash 5960**. That option requires
+   only the `.uixrestore` archive.
+
+### Build an offline 5960 archive
+
+Add `--offline` when building the signed 5960 release from the original
+archive. To package an existing signed release without signing it again, run:
+
+```text
+python build_retail_5960_release.py --signed-release retail-5960 --public-key retail-public.pem --output offline
+```
+
+The input folder must contain `manifest.ini`, `manifest.sig`, and the
+`payload` directory. The command verifies the signature and checks every
+payload against the signed manifest before writing `offline/UIX-Lite-Offline-Retail-5960.uixrestore`.
 
 The updater uses [CrunchBite/xUnzip2](https://github.com/CrunchBite/xUnzip2). The bundled sources retain their upstream notices and license.
 

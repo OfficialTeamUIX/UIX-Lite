@@ -33,7 +33,9 @@ VisualXIP.
   setup either way.
 - Online updates verify signed release metadata and download only the files
   that need to change. Offline installation uses a separate signed
-  `.uixupdate` archive alongside the installer.
+  `.uixupdate` archive alongside the installer. The updated standalone
+  installer also supports offline original 5960 repair and restore using
+  the optional signed `.uixrestore` archive.
 - Dashboard settings let you turn startup update checks on or off and check
   for updates manually.
 - Setup shows progress during the installation check, verification, staging,
@@ -217,9 +219,10 @@ install the current release.
 
 For offline installation, place the separate
 `UIX-Lite-Offline-v0.6.261204-stable.uixupdate` beside `default.xbe` and leave
-the archive intact. Optional original dashboard repair and restore still use
-the online 5960 release. See the [main README](README.md#installation) for the
-installation steps.
+the archive intact. For offline original 5960 repair or restore, place
+`UIX-Lite-Offline-Retail-5960.uixrestore` beside the updated installer’s
+`default.xbe` as well. A stock restore needs only the `.uixrestore` archive.
+See the [main README](README.md#installation) for the installation steps.
 
 ### Build xbes from source
 

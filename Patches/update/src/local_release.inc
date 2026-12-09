@@ -48,17 +48,22 @@ typedef struct {
 
 static char local_archive[sizeof(local_release_root) + 256];
 
-static void* open_local_archive(const char* path, int32_t* size)
+static void* open_archive_with_limit(const char* path, int32_t* size, DWORD limit)
 {
     HANDLE file;
     if (open_live(&file, path, 0) < 0) return 0;
     DWORD length = SetFilePointer_(file, 0, 0, 2);
-    if (length < 22 || length > 67108864u || SetFilePointer_(file, 0, 0, 0) != 0) {
+    if (length < 22 || length > limit || SetFilePointer_(file, 0, 0, 0) != 0) {
         NtClose_(file);
         return 0;
     }
     *size = (int32_t)length;
     return file;
+}
+
+static void* open_local_archive(const char* path, int32_t* size)
+{
+    return open_archive_with_limit(path, size, 67108864u);
 }
 
 static unzFile local_zip(const char* path, ZIPFILE* state)
