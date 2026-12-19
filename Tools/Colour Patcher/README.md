@@ -1,5 +1,7 @@
 # Xboxdash 5960 Colourizer
 
+**Legacy tool.** For UIX Lite v0.6, use the in-dashboard skin system and edit material values in the selected skin settings file. See [Skinning Support](../../README.md#skinning-support).
+
 ## What is this?
 
 The Xboxdash 5960 Colourizer is a tool (a Python script wrapped in an executable for simplicity) that patches the 5960 `xboxdash.xbe` (or `xb0xdash.xbe`) with custom color values specified via hex codes. You can override existing color values or completely customize all colors using a skin `.ini` file. This package includes six skins, with one replicating the stock dashboard values. The `source` folder contains the script's source files, allowing Linux and Mac users to run it easily. (requires Python 2.7 or 3)

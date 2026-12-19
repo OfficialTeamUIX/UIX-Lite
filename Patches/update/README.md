@@ -70,7 +70,8 @@ python build.py package ../update.xbe update-patched.xbe bin/update-uixlite.vxp
   standalone XBE and verifies the manifest and payload.
 - **Original dashboard repair and restore.** Checks retained 5960 files and
   asks before repairing them. The standalone menu can also restore the
-  original 5960 dashboard.
+  original 5960 dashboard online or using the optional signed `.uixrestore`
+  archive offline.
 - **Recovery.** Detects interrupted transactions and offers to restore the
   previous dashboard from verified backups. Successful transactions clean up
   their staging and backups.
@@ -95,8 +96,12 @@ update, accept the prompt to open the updater and confirm when asked.
    `E:\Apps\UIX Lite Installer\default.xbe`.
 2. Launch it and select **Install or Update UIX Lite**. Follow the prompts for
    installation and any optional 5960 file repair.
-3. To restore the original dashboard, choose **Restore MS Dash 5960**. If
-   setup detects an interrupted transaction, follow the recovery prompt.
+3. To restore the original dashboard, choose **Restore MS Dash 5960**.
+   Restore recreates a missing `C:\xboxdash.xbe` and uses `C:\xb0xdash.xbe`
+   on a recognized alternate layout. If the installer cannot recognize an
+   existing primary XBE or identify an alternate layout, it asks before
+   overwriting the primary XBE. If setup detects an interrupted transaction,
+   follow the recovery prompt.
 
 ### Standalone offline installer
 
@@ -104,15 +109,14 @@ update, accept the prompt to open the updater and confirm when asked.
    folder to the Xbox. Put the optional release archive, for example
    `UIX-Lite-Offline-v0.6.261204-stable.uixupdate`, beside `default.xbe`. Leave the
    `.uixupdate` archive intact.
-2. Launch `default.xbe` and select **Install or Update UIX Lite**. If several
-   archives are present, the installer chooses the newest compatible signed
-   release.
-3. For offline original dashboard repair or restore, also place
+2. For offline original dashboard repair or restore, also place
    `UIX-Lite-Offline-Retail-5960.uixrestore` beside `default.xbe` before
    launching the installer. The archive must match the signed 5960 manifest
-   built into this installer. Leave it intact. To restore 5960 without
-   installing UIX Lite, choose **Restore MS Dash 5960**. That option requires
-   only the `.uixrestore` archive.
+   built into this installer. Leave it intact.
+3. Launch `default.xbe` and select **Install or Update UIX Lite**. If several
+   archives are present, the installer chooses the newest compatible signed
+   release. To restore 5960, choose **Restore MS Dash 5960**. That option
+   requires only the `.uixrestore` archive.
 
 ### Build an offline 5960 archive
 

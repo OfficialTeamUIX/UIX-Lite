@@ -5,9 +5,8 @@ Xbox Live/Insignia compatibility. Back up the
 dashboard before installing it and use it only on a modded Xbox whose boot
 method does not depend on the Microsoft dashboard files.
 
-The current release is **v0.6.261204-stable**. Install it with UIX Lite
-Installer or build and apply the patches from source with Python 3 or
-VisualXIP.
+UIX Lite v0.6 can be installed with UIX Lite Installer or built and patched
+from source with Python 3 or VisualXIP.
 
 ## Highlights
 
@@ -30,7 +29,10 @@ VisualXIP.
 - The standalone UIX Lite Installer installs or updates UIX Lite, offers to
   repair missing or unrecognized original 5960 files, and can restore the
   original dashboard. Choosing whether to repair retained files continues
-  setup either way.
+  setup either way. Restore recreates a missing `C:\xboxdash.xbe` and uses
+  `C:\xb0xdash.xbe` on a recognized alternate layout. Setup asks before
+  overwriting an unrecognized primary dashboard when it cannot identify such
+  a layout.
 - Online updates verify signed release metadata and download only the files
   that need to change. Offline installation uses a separate signed
   `.uixupdate` archive alongside the installer. The updated standalone
@@ -165,7 +167,8 @@ The patch exposes XAP-callable functions for:
 - clearing the dashboard, X, Y, and Z caches;
 - reading the console's IPv4 address;
 - sending Discord relay updates and reading their status; and
-- synchronizing network time and reading its status.
+- synchronizing network time and reading its status; and
+- checking for dashboard updates and reading the check status.
 
 See [`Patches/README.md`](Patches/README.md) for exact function names,
 signatures, return values, and diagnostics.
@@ -218,7 +221,7 @@ launch `default.xbe`. Choose **Install or Update UIX Lite** to download and
 install the current release.
 
 For offline installation, place the separate
-`UIX-Lite-Offline-v0.6.261204-stable.uixupdate` beside `default.xbe` and leave
+versioned `.uixupdate` release archive beside `default.xbe` and leave
 the archive intact. For offline original 5960 repair or restore, place
 `UIX-Lite-Offline-Retail-5960.uixrestore` beside the updated installer’s
 `default.xbe` as well. A stock restore needs only the `.uixrestore` archive.
@@ -243,7 +246,8 @@ the retail inputs and write new output files.
 
 - Core skinning, FTP, disc-image, relay, NTP, 720p, and Insignia paths received
   targeted testing. Install, migration, and interrupted-transaction recovery
-  were also tested.
+  were also tested, including offline repair and restore, missing dashboard
+  XBEs, and confirmation before replacing an unrecognized primary XBE.
 - A boot worker initializes the extended F/G partition subsystem without
   blocking dashboard rendering or input. Native completion is exposed to the
   XAP so completed warm-up suppresses the indexing message without discarding

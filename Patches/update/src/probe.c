@@ -913,9 +913,9 @@ static DWORD STDCALL download_worker(void* unused)
     DWORD result = run_installer();
 #elif defined(UIX_RETAIL_RESTORE)
 #ifdef UIX_RETAIL_RECOVERY
-    DWORD result = retail_transaction(1, 0);
+    DWORD result = retail_transaction(1, 0, 0);
 #else
-    DWORD result = retail_transaction(0, 0);
+    DWORD result = retail_transaction(0, 0, 0);
 #endif
 #elif defined(UIX_SELF_REPLACE)
     DWORD result = self_replace_test();

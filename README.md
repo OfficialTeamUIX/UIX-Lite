@@ -20,7 +20,8 @@ Some of these features include;
   message only when they are accessed before initialization completes.
 * Skins you can switch live from Settings>Skins.
 * Built-in Discord Presence updating via xbdStats.
-* Built-in NTP time synchonization.
+* Built-in NTP time synchronization.
+* Integrated update checks and a standalone installer for signed online or offline installation, repair, and restore.
 * The ability to customize the Main Menu items.
 * An option to select the tHc Main Orb style.
 * Define up to four QuickLaunch titles.
@@ -56,6 +57,7 @@ replace.
 2. Launch UIX Lite Installer and choose **Install or Update UIX Lite**. The
    installer verifies the signed release and downloads the files that need to
    change.
+3. To restore the original dashboard, choose **Restore MS Dash 5960**.
 
 ### Offline Installer
 
@@ -70,6 +72,8 @@ replace.
    if needed. To restore 5960 offline, choose **Restore MS Dash 5960**. That
    option requires only the `.uixrestore` archive.
 
+Restore recreates a missing `C:\xboxdash.xbe` and uses `C:\xb0xdash.xbe` on a recognized alternate dashboard layout. The installer asks before overwriting an unrecognized primary XBE when it cannot identify a supported alternate layout.
+
 The installer checks the current installation first, then shows progress through
 release verification, staging, and apply. When upgrading from v0.5 or an early
 v0.6 testing build, it imports legacy settings, title names, and custom skins
@@ -81,6 +85,7 @@ when the new config has no selection. Stock is the fallback.
 * You can customize the Main Menu, Launcher Menu, and other settings in-dash by navigating to Settings>UIX Settings.
 * When configuring the Main Menu, advanced users can enable Advanced Mode. When this is enabled, selecting a setting will bring up the Xbox onscreen keyboard for custom input instead of using the built-in toggles.
 * When configuring the Launcher, you may define both the “Title” for a content type and the relative “Path(s)” to the content for any number (eight is the default) of launcher menu items. The Launcher will scan the relative paths provided on each partition and compile a list of the subdirectories found. The name of these subdirectories should correspond to the name of the title and contain the title's default.xbe. Use a semicolon as a separator when defining multiple relative paths to like content.
+* In UIX Settings, you can enable or disable startup update checks and check for updates manually.
 * You can fast scroll most menus by pressing Left/Right on the directional pad to PageUp/PageDown.
 * To re-launch a recently launched title, simply press the X button while in the Launcher menu to open the Recent Titles menu.
 * You can assign a QuickLaunch path to each of the A, B, X, and Y buttons. To active the QuickLaunch feature, while in the Main Menu hold both triggers and press the assigned button.
@@ -97,8 +102,8 @@ when the new config has no selection. Stock is the fallback.
 
 * As of UIX Lite v0.4 you are now able to apply custom skins to UIX Lite. Simply replace the skin.xip and xboxdash.xbe with ones from a prebuilt skin or use the tools created by Rocky5, and provided here, such as the [Xboxdash 5960 Colourizer](https://github.com/OfficialTeamUIX/UIX-Lite/tree/main/Tools/Colour%20Patcher) to patch the colors in the xboxdash.xbe or the [UIX Lite Skins Maker](https://github.com/OfficialTeamUIX/UIX-Lite/tree/main/Tools/Xip%20Skin%20maker) to create your own custom skin.
 * As of UIX Lite v0.5 the Skin.xip is optional and can be removed if desired.
-* As of UIX Lite v0.6 the Skin.xip is is no longer supported and you are now able to apply custom skins in-dashboard using the Skins menu in Settings. Just add your custom skins to the ```E:\TDATA\fffe0000\UIXLite\Skins``` folder and they will be availible for selection in-dashboard.
-  You can can obtain compatible pre-made skins from the [UIX Skin Collection](https://github.com/OfficialTeamUIX/UIX-Skin-Collection) or create your own.
+* UIX Lite v0.6 uses live skins with material settings, textures, backgrounds, and supported meshes. The earlier `skin.xip` tools apply to v0.4 and v0.5. Add your custom skins to the ```E:\TDATA\fffe0000\UIXLite\Skins``` folder and they will be available for selection from Settings > Skins. Each skin has its own folder and a matching `.ini` or `.xbx` settings file.
+  You can obtain compatible pre-made skins from the [UIX Skin Collection](https://github.com/OfficialTeamUIX/UIX-Skin-Collection) or create your own.
   
 ## Launcher Icon Support
 
@@ -173,6 +178,9 @@ QuickLaunchA=E:\Dashboards\UnleashX\default.xbe
 QuickLaunchB=
 QuickLaunchX=
 QuickLaunchY=
+
+[Updates]
+CheckAtStartup=true
 
 [NTP]
 Enabled=true

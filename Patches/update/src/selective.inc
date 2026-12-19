@@ -32,7 +32,7 @@ static char signed_prefix[44], signed_version[33], channel_body[4096];
 #ifdef UIX_INSTALLER_TEST
 static char installer_build_date[7];
 #ifdef UIX_TRUSTED_INSTALLER
-static const char* installer_channel = "testing";
+static char installer_channel[UPDATE_CHANNEL_MAX + 1] = "testing";
 #endif
 #endif
 static BYTE detached_signature[256];
@@ -196,17 +196,19 @@ static int read_trusted_header(DWORD size, DWORD* count)
         if (text[i] < '0' || text[i] > '9') return 0;
     if (strlen(text) > 2) return 0;
     *count = number(text);
-    char channel[8];
+    char channel[64];
     if (field(staging_manifest, size, "Channel=", channel, sizeof(channel))) {
-        if (same_text(channel, "stable") &&
-            descriptor_line(staging_manifest, size, "TestOnly=false")) installer_channel = "stable";
-        else if (same_text(channel, "testing") &&
-                 descriptor_line(staging_manifest, size, "TestOnly=true")) installer_channel = "testing";
-        else return 0;
+        if (!update_channel_name(channel, channel + strlen(channel), installer_channel) ||
+            strcmp(channel, installer_channel) ||
+            !descriptor_line(staging_manifest, size, same_text(channel, "stable") ? "TestOnly=false" : "TestOnly=true"))
+            return 0;
     } else {
+        for (DWORD i = 0; i + sizeof("Channel=") - 1 <= size; ++i)
+            if ((!i || staging_manifest[i - 1] == '\n') &&
+                !memcmp(staging_manifest + i, "Channel=", sizeof("Channel=") - 1)) return 0;
         /* Earlier signed offline fixtures had only the test-release marker. */
         if (!descriptor_line(staging_manifest, size, "TestOnly=true")) return 0;
-        installer_channel = "testing";
+        update_channel_join(installer_channel, "", "testing", "");
     }
     return *count > 0 && *count <= UIX_MANIFEST_COUNT;
 }
@@ -253,6 +255,7 @@ static DWORD read_signed_manifest(DWORD* entry_count, DWORD* manifest_size)
 #ifndef UIX_SIGNED_CHANNEL
     HANDLE config;
     int setting = 0;
+    char selected_channel[UPDATE_CHANNEL_MAX + 1] = "stable";
     if (open_live(&config, "\\Device\\Harddisk0\\Partition1\\TDATA\\fffe0000\\UIXLite\\config.ini", 0) == 0) {
         DWORD used = 0;
         for (;;) {
@@ -265,7 +268,7 @@ static DWORD read_signed_manifest(DWORD* entry_count, DWORD* manifest_size)
             if (used == sizeof(update_config)) { setting = -1; break; }
             if (!got) {
                 update_config[used] = 0;
-                setting = update_channel_setting(update_config);
+                setting = update_channel_setting(update_config, selected_channel);
                 break;
             }
         }
@@ -273,6 +276,9 @@ static DWORD read_signed_manifest(DWORD* entry_count, DWORD* manifest_size)
     }
 #endif
 
+#ifndef UIX_SIGNED_CHANNEL
+    if (setting < 0) return 24;
+#endif
 #ifdef UIX_INSTALLER_TEST
     if (installer_standalone) {
         if (local_release < 0) return 37;
@@ -283,7 +289,7 @@ static DWORD read_signed_manifest(DWORD* entry_count, DWORD* manifest_size)
                 LocalArchiveChoice choice = {UIX_SIGNED_CHANNEL, {0}, {0}};
 #else
                 if (setting < 0) return 24;
-                LocalArchiveChoice choice = {setting ? "testing" : "stable", {0}, {0}};
+                LocalArchiveChoice choice = {selected_channel, {0}, {0}};
 #endif
                 local_archive[0] = 0;
                 if (scan_local_archives(consider_local_archive, &choice) < 0 || !local_archive[0]) return 37;
@@ -300,7 +306,14 @@ static DWORD read_signed_manifest(DWORD* entry_count, DWORD* manifest_size)
                 !read_local_release_file("manifest.sig", sizeof(detached_signature), 0,
                                          (char*)detached_signature, 0) ||
                 !verify_metadata(staging_manifest, size) ||
-                !read_trusted_header(size, entry_count)) return 37;
+                !read_trusted_header(size, entry_count) ||
+                !same_text(installer_channel,
+#ifdef UIX_SIGNED_CHANNEL
+                           UIX_SIGNED_CHANNEL
+#else
+                           selected_channel
+#endif
+                           )) return 37;
             *manifest_size = size;
 #else
             if (!read_local_release_file("manifest.ini", UIX_MANIFEST_SIZE,
@@ -332,9 +345,12 @@ static DWORD read_signed_manifest(DWORD* entry_count, DWORD* manifest_size)
 #endif
 #endif
 #if defined(UIX_TRUSTED_INSTALLER) && !defined(UIX_SIGNED_CHANNEL)
-    const char* channel_path = setting ? "channels/testing.ini" : "channels/stable.ini";
-    const char* channel_signature = setting ? "channels/testing.sig" : "channels/stable.sig";
-    const char* channel_line = setting ? "Channel=testing" : "Channel=stable";
+    char channel_path[sizeof("channels/.ini") + UPDATE_CHANNEL_MAX];
+    char channel_signature[sizeof("channels/.sig") + UPDATE_CHANNEL_MAX];
+    char channel_line[sizeof("Channel=") + UPDATE_CHANNEL_MAX];
+    update_channel_join(channel_path, "channels/", selected_channel, ".ini");
+    update_channel_join(channel_signature, "channels/", selected_channel, ".sig");
+    update_channel_join(channel_line, "Channel=", selected_channel, "");
     const char* scope_line = setting ? "TestOnly=true" : "TestOnly=false";
 #else
     const char* channel_path = "channels/" UIX_SIGNED_CHANNEL ".ini";

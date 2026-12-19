@@ -3,6 +3,7 @@ enum { SETUP_INSTALL, SETUP_RESTORE, SETUP_RECOVER_UIX, SETUP_RECOVER_RETAIL, SE
        SETUP_MENU, SETUP_UNINITIALIZED, SETUP_CONFIRM_INSTALL, SETUP_CONFIRM_REPAIR,
        SETUP_CHECK_INSTALL };
 static int setup_action = SETUP_UNINITIALIZED;
+static int setup_restore_target;
 enum { INSTALL_CHECK_PENDING, INSTALL_CHECK_CLEAR, INSTALL_CHECK_REPAIR, INSTALL_CHECK_UNAVAILABLE };
 static int setup_check_result;
 static int setup_repair_declined;
@@ -120,13 +121,13 @@ static DWORD run_combined_setup(void)
     if (pending == SETUP_INSTALL &&
         (!cleanup_committed_retail() || (!setup_logs_prepared && !remove_updater_logs()))) return 38;
     if (installer_standalone && setup_action == SETUP_RESTORE) {
-        DWORD result = retail_transaction(0, 0);
+        DWORD result = retail_transaction(0, 0, setup_restore_target);
         return result == 28 && (!cleanup_committed_retail() || !remove_updater_logs()) ? 38 : result;
     }
-    if (installer_standalone && setup_action == SETUP_RECOVER_RETAIL) return retail_transaction(1, 0);
+    if (installer_standalone && setup_action == SETUP_RECOVER_RETAIL) return retail_transaction(1, 0, 0);
     DWORD result = run_installer();
     if (setup_repair_approved && (result == 14 || result == 18 || result == 33)) {
-        setup_repair_result = retail_transaction(0, retained_retail_candidates);
+        setup_repair_result = retail_transaction(0, retained_retail_candidates, 0);
         if (setup_repair_result != 28 && setup_repair_result != 14) {
             DWORD length = plan_text(0, "Retail repair did not commit. Result=");
             length = plan_number(length, setup_repair_result);
@@ -279,8 +280,12 @@ static void setup_configure_dialog(void* dialog, BYTE* description)
             translate = 1;
             break;
         case SETUP_RESTORE:
-            text = (const WORD*)u"UIX_SETUP_RESTORE";
-            translate = 1;
+            if (setup_restore_target == RESTORE_UNRECOGNIZED)
+                text = (const WORD*)u"C:\\xboxdash.xbe is unrecognized.\n\nOverwrite it with the original Xbox Dashboard (5960)?";
+            else {
+                text = (const WORD*)u"UIX_SETUP_RESTORE";
+                translate = 1;
+            }
             break;
         case SETUP_RECOVER_UIX:
             text = (const WORD*)u"UIX_RECOVER_INSTALL";
@@ -426,7 +431,11 @@ static DWORD setup_dialog_reply(void* app)
                            *(const DWORD*)(buttons[index] + 0x40) : 0;
         if ((result == 0x82000002u && button == 0x5bu) ||
             (result == 0x82000001u && button == 0x58u)) {
-            setup_action = button == 0x5bu ? SETUP_CONFIRM_INSTALL : SETUP_RESTORE;
+            if (button == 0x5bu) setup_action = SETUP_CONFIRM_INSTALL;
+            else {
+                setup_restore_target = dashboard_restore_target();
+                setup_action = SETUP_RESTORE;
+            }
             *selection = 0;
             ((DWORD (__attribute__((thiscall)) *)(void*))0x17655)(app);
             return 0;

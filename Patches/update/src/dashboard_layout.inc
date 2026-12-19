@@ -64,3 +64,18 @@ static int dashboard_layout(BYTE* alternate)
     *alternate = mode != INSTALLER_UNKNOWN;
     return mode;
 }
+
+#ifdef UIX_COMBINED_INSTALLER
+enum { RESTORE_STANDARD = 1, RESTORE_ALTERNATE, RESTORE_UNRECOGNIZED, RESTORE_INACCESSIBLE };
+
+static int dashboard_restore_target(void)
+{
+    int present = native_exists(primary_dashboard);
+    if (present < 0) return RESTORE_INACCESSIBLE;
+    if (!present || classify_dashboard(primary_dashboard) != INSTALLER_UNKNOWN)
+        return RESTORE_STANDARD;
+    if (classify_dashboard(alternate_dashboard) != INSTALLER_UNKNOWN)
+        return RESTORE_ALTERNATE;
+    return RESTORE_UNRECOGNIZED;
+}
+#endif

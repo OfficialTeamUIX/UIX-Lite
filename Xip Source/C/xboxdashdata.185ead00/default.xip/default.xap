@@ -2432,8 +2432,8 @@ var CurrentGameBoardAltViewpoint;
 
 function initialize()
 {
-	sBuildDate = "261204"; //Date of commit YYMMDD
-	sBuildChannel = "testing";
+	sBuildDate = "261218"; //Date of commit YYMMDD
+	sBuildChannel = "testing"             ;
 	bLaunchItem = false;
 	bExecuteFile = false;
 	bLoadDir = false;

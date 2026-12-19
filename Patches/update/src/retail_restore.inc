@@ -271,8 +271,9 @@ static int validate_retail_archive(const char* path)
 }
 #endif
 
-static DWORD retail_transaction(int recovery, const BYTE* repair)
+static DWORD retail_transaction(int recovery, const BYTE* repair, int restore_target)
 {
+    (void)restore_target;
     static char manifest_record[] = RETAIL_MANIFEST_HASH;
     char target[200], temp[80];
     char backup[] = RETAIL_STORE "\\old000.bin";
@@ -334,6 +335,13 @@ static DWORD retail_transaction(int recovery, const BYTE* repair)
 #endif
 #ifndef UIX_RETAIL_RECOVERY
     (void)recovery;
+#ifdef UIX_COMBINED_INSTALLER
+    if (restore_target) {
+        if (restore_target == RESTORE_INACCESSIBLE || dashboard_restore_target() != restore_target)
+            return 32;
+        retail_plan.alternate_dashboard = restore_target == RESTORE_ALTERNATE;
+    } else
+#endif
     if (dashboard_layout(&retail_plan.alternate_dashboard) == INSTALLER_UNKNOWN) return 32;
 #if defined(UIX_COMBINED_INSTALLER) && defined(UIX_TRUSTED_INSTALLER)
     char archive_path[sizeof(local_release_root) + sizeof(retail_archive_name)];

@@ -1,5 +1,7 @@
 # Build UIX Lite Skins
 
+**Legacy tool for UIX Lite v0.4 and v0.5.** UIX Lite v0.6 uses live skin folders. See [Skinning Support](../../README.md#skinning-support).
+
 ## What is this?
 
 This simple tool is for creating `skin.xip` files for UIX Lite (or THC). An example skin called **stockish** is included to help you get up and running quickly. This skin contains all the images that can be used to theme UIX Lite.

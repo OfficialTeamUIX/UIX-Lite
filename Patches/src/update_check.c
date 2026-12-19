@@ -150,9 +150,10 @@ static int check_channel(void)
 	DWORD configSize = 0;
 	char* config = skin_read_file(CONFIG_INI, &configSize);
 	int channel = 0;
+	char name[UPDATE_CHANNEL_MAX + 1] = "stable";
 	if (config)
 	{
-		channel = configSize <= UPDATE_CONFIG_LIMIT ? update_channel_setting(config) : -1;
+		channel = configSize <= UPDATE_CONFIG_LIMIT ? update_channel_setting(config, name) : -1;
 		dash_free(config);
 	}
 	if (channel < 0) return UPDATE_SETTING_ERROR;
@@ -162,8 +163,17 @@ static int check_channel(void)
 		if (i == 600) return UPDATE_NETWORK_ERROR;
 		SleepEx(100, 0);
 	}
-	const char* descriptor = channel ? CHANNEL_REQUEST("testing", "ini") : CHANNEL_REQUEST("stable", "ini");
-	const char* signature = channel ? CHANNEL_REQUEST("testing", "sig") : CHANNEL_REQUEST("stable", "sig");
+	char descriptor[sizeof(CHANNEL_REQUEST("", "ini")) + UPDATE_CHANNEL_MAX];
+    char signature[sizeof(CHANNEL_REQUEST("", "sig")) + UPDATE_CHANNEL_MAX];
+    const char* tail = " HTTP/1.0\r\nHost: teamuix.net\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n";
+    update_channel_join(descriptor, "GET /uix-lite/channels/", name, ".ini");
+    char* end = descriptor;
+    while (*end) ++end;
+    update_channel_join(end, "", "", tail);
+    update_channel_join(signature, "GET /uix-lite/channels/", name, ".sig");
+    end = signature;
+    while (*end) ++end;
+    update_channel_join(end, "", "", tail);
 	int size = fetch(descriptor, s_channel, sizeof(s_channel));
 	if (!size) size = fetch(descriptor, s_channel, sizeof(s_channel));
 	if (!size) return UPDATE_CHANNEL_ERROR;
@@ -177,7 +187,7 @@ static int check_channel(void)
 	if (!rsa2048_sha256_verify(signed_modulus, s_signature, digest)) return UPDATE_SIGNATURE_ERROR;
 
 	char date[7];
-	if (!is_value(s_channel, size, "Channel=", channel ? "testing" : "stable") ||
+	if (!is_value(s_channel, size, "Channel=", name) ||
 	    !is_value(s_channel, size, "FormatVersion=", "1") ||
 	    !is_value(s_channel, size, "MinimumUpdaterVersion=", "1") ||
 	    !is_value(s_channel, size, "SignatureMode=", "RSASHA256") ||
