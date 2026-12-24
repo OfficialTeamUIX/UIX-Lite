@@ -795,8 +795,8 @@ function AddMissingUdata()
 						for(var cLoop = 0; cLoop < cSize; cLoop = cLoop + 1)
 						{
 							var FolderName = c.subFolders[cLoop].name;
-							launchPath = PartitionLocations[i] + RelativePath[ix] + "\\" + FolderName;
-							launchXbe = FindLaunchFile(launchPath);
+							var FolderPath = DriveLocations[i] + RelativePath[ix] + "\\" + FolderName;
+							launchXbe = FindLaunchFile(FolderPath);
 							if(launchXbe != "")
 							{
 								var TitleID;

@@ -59,7 +59,7 @@ from source with Python 3 or VisualXIP.
 | `dvdregion` | Removes the retail DVD region restriction |
 | `ram128` | Clears the XBE `Limit64Megabytes` flag so upgraded hardware and emulators can expose memory above 64 MB |
 | `skins` | Loads live-switchable colors, textures, backgrounds, and supported `.xm` meshes from `E:\TDATA\fffe0000\UIXLite\Skins\<Name>\` |
-| `discimages` | Finds and launches `default.iso` and LZ4-compressed `default.cci` title folders through Cerbios |
+| `discimages` | Finds and launches ISO and LZ4-compressed CCI images, including supported split images, through Cerbios |
 | `config` | Adds file, title metadata, cache, network, Discord relay, NTP, and disc-image functions to `theConfig` |
 | `ftp` | Runs the built-in FTP server after dashboard drive and network initialization |
 
@@ -95,6 +95,9 @@ FTP starts once the dashboard drives and network are ready. It defaults to
 - Exposes `C`, `D`, `E`, `F`, `G`, `X`, `Y`, and `Z`, plus supported
   `E2`/`F2`/`G2` second-HDD volumes. The optical drive appears only when media
   is present.
+- Supports simultaneous FTP sessions and transfers of different files. The
+  default limit is four sessions, configurable from 1 to 16; simultaneous
+  writes to the same destination return `450 File busy`.
 - Supports active and passive mode, upload/download, `REST` resume through
   offset `4,294,967,294`, directory creation/removal, deletion, and
   `RNFR`/`RNTO` rename.
@@ -114,11 +117,14 @@ on a trusted private network.
 
 ## Disc-image support
 
-- Launcher folders containing `default.iso` or `default.cci` can boot through
-  the Cerbios virtual DVD drive.
+- Launcher folders containing ISO or CCI images can boot through the Cerbios
+  virtual DVD drive. Image discovery accepts single files and first slices of
+  supported multipart names, and prefers `default.xbe` when present.
 - ISO and CCI metadata readers can retrieve a title ID and title name and can
   export the embedded `$$XTIMAGE` without mounting the image.
 - CCI metadata access supports LZ4-compressed data.
+- Native mounting and metadata access support up to eight numbered ISO/CCI
+  slices using Repackinator or DVD2Xbox filenames.
 - A stale Cerbios virtual disc is detached when the dashboard starts after a
   mounted title exits.
 - Keep only the intended disc image in a title folder; ambiguous folders with

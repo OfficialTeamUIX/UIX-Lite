@@ -44,8 +44,95 @@ static int THISCALL total_memory_mb(void* node)
 
 static unsigned long long last_draw, window_start;
 static DWORD ticks_per_ms, frame_count;
-static DWORD peak_ms, reported_peak_ms, reported_fps;
+static DWORD peak_ms, reported_peak_ms, reported_fps, reported_average_ms;
 static DWORD slow_draws, reported_slow_draws;
+
+extern volatile DWORD patch_net_rx_bytes, patch_net_tx_bytes;
+static DWORD last_net_rx, last_net_tx;
+static DWORD reported_net_rx_kbps, reported_net_tx_kbps;
+static DWORD last_cpu_ticks, last_idle_ticks;
+static BOOL cpu_valid;
+static int reported_cpu_percent = -1;
+static volatile int reported_gpu_percent = -1;
+static BOOL gpu_sampler_started;
+
+static DWORD STDCALL sample_gpu(void* unused)
+{
+    (void)unused;
+    unsigned long long frequency = KeQueryPerformanceFrequency();
+    unsigned long long start = KeQueryPerformanceCounter();
+    DWORD seed = 1, busy = 0, samples = 0;
+    BOOL seen_busy = 0;
+    for (;;)
+    {
+        seed = seed * 1664525U + 1013904223U;
+        SleepEx(3 + (seed >> 29), 0);
+        DWORD status = *(volatile const DWORD*)0xfd400700U;
+        if (status != 0xffffffffU)
+        {
+            busy += status != 0;
+            seen_busy |= status != 0;
+            ++samples;
+        }
+        unsigned long long now = KeQueryPerformanceCounter();
+        if (now - start >= frequency)
+        {
+            reported_gpu_percent = seen_busy && samples ?
+                (int)((100 * busy + samples / 2) / samples) : -1;
+            busy = samples = 0;
+            start = now;
+        }
+    }
+}
+
+static int THISCALL gpu_percent(void* node)
+{
+    (void)node;
+    if (!gpu_sampler_started)
+    {
+        HANDLE thread = CreateThread(0, 0, (void*)sample_gpu, 0, 0, 0);
+        if (thread)
+        {
+            gpu_sampler_started = 1;
+            CloseHandle(thread);
+        }
+    }
+    return reported_gpu_percent;
+}
+
+static BOOL read_cpu_ticks(DWORD* total, DWORD* idle)
+{
+    DWORD thread;
+    __asm__ volatile("movl %%fs:0x30,%0" : "=r"(thread));
+    /* PCR idle thread, KTHREAD.KernelTime; verified against the live kernel's
+       own utilization routine. KeTickCount is the retail thunk at 0x12094. */
+    if (thread < 0x80000000U || (thread & 3) || *(volatile BYTE*)thread != 6)
+        return 0;
+    *total = **(volatile DWORD**)0x12094;
+    *idle = *(volatile DWORD*)(thread + 0x18);
+    return 1;
+}
+
+static void sample_cpu(void)
+{
+    DWORD total, idle;
+    if (!read_cpu_ticks(&total, &idle))
+    {
+        cpu_valid = 0;
+        reported_cpu_percent = -1;
+        return;
+    }
+    DWORD elapsed = total - last_cpu_ticks;
+    DWORD idle_elapsed = idle - last_idle_ticks;
+    if (cpu_valid && elapsed && elapsed <= 60000 && idle_elapsed <= elapsed)
+        reported_cpu_percent = 100 - (idle_elapsed * 100 + elapsed / 2) / elapsed;
+    else
+        reported_cpu_percent = -1;
+    last_cpu_ticks = total;
+    last_idle_ticks = idle;
+    cpu_valid = 1;
+}
+
 
 static void __attribute__((used, noinline)) sample_frame(void)
 {
@@ -57,6 +144,9 @@ static void __attribute__((used, noinline)) sample_frame(void)
 			return;
 		ticks_per_ms = (DWORD)frequency / 1000;
 		last_draw = window_start = now;
+        last_net_rx = patch_net_rx_bytes;
+        last_net_tx = patch_net_tx_bytes;
+        sample_cpu();
 		return;
 	}
 
@@ -76,6 +166,14 @@ static void __attribute__((used, noinline)) sample_frame(void)
 	{
 		reported_fps = (frame_count * 1000 + window_ms / 2) / window_ms;
 		reported_peak_ms = peak_ms;
+        reported_average_ms = (window_ms + frame_count / 2) / frame_count;
+        DWORD rx = patch_net_rx_bytes;
+        DWORD tx = patch_net_tx_bytes;
+        reported_net_rx_kbps = ((rx - last_net_rx) / 1024) * 1000 / window_ms;
+        reported_net_tx_kbps = ((tx - last_net_tx) / 1024) * 1000 / window_ms;
+        last_net_rx = rx;
+        last_net_tx = tx;
+        sample_cpu();
 		window_start = now;
 		reported_slow_draws = (slow_draws * 1000 + window_ms / 2) / window_ms;
 		frame_count = peak_ms = slow_draws = 0;
@@ -86,6 +184,15 @@ void __attribute__((naked)) patch_diagnostics_frame(void)
 {
 	/* Preserve the registers, flags and stack seen by the original draw. */
 	__asm__ volatile("pushfl; pushal; call sample_frame; popal; popfl; pushl $0x2d0e0; retl");
+}
+
+static int THISCALL cpu_percent(void* node){(void)node;return reported_cpu_percent;}
+static int THISCALL net_rx_kbps(void* node){(void)node;return reported_net_rx_kbps;}
+static int THISCALL net_tx_kbps(void* node){(void)node;return reported_net_tx_kbps;}
+static int THISCALL average_frame_ms(void* node)
+{
+    (void)node;
+    return reported_average_ms;
 }
 
 static int THISCALL frames_per_second(void* node)
@@ -199,6 +306,11 @@ static const ScriptFn diagnostics_functions[] =
 {
 	{ (DWORD)free_memory_mb, {0, 0, 0}, SIG_INT, 0, u"GetFreeRamMB" },
 	{ (DWORD)total_memory_mb, {0, 0, 0}, SIG_INT, 0, u"GetTotalRamMB" },
+	{ (DWORD)cpu_percent, {0, 0, 0}, SIG_INT, 0, u"GetCPUPercent" },
+	{ (DWORD)gpu_percent, {0, 0, 0}, SIG_INT, 0, u"GetGPUPercent" },
+	{ (DWORD)net_rx_kbps, {0, 0, 0}, SIG_INT, 0, u"GetNetworkRxKBps" },
+	{ (DWORD)net_tx_kbps, {0, 0, 0}, SIG_INT, 0, u"GetNetworkTxKBps" },
+	{ (DWORD)average_frame_ms, {0, 0, 0}, SIG_INT, 0, u"GetAverageFrameTimeMs" },
 	{ (DWORD)frames_per_second, {0, 0, 0}, SIG_INT, 0, u"GetFPS" },
 	{ (DWORD)peak_frame_ms, {0, 0, 0}, SIG_INT, 0, u"GetPeakFrameTimeMs" },
 	{ (DWORD)lowest_sampled_ram_mb, {0, 0, 0}, SIG_INT, 0, u"GetLowestFreeRamMB" },

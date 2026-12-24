@@ -13,14 +13,12 @@
 #define PP_MULTISAMPLE 0x10
 #define PP_FLAGS    0x28
 #define PP_REFRESH  0x2c
-#define PP_INTERVAL 0x30
 
 #define AV_PACK_HDTV          1
 #define VIDEO_WIDESCREEN      0x1
 #define VIDEO_720P            0x2
 #define PRESENT_FLAG_INTERLACED  0x20
 #define PRESENT_FLAG_PROGRESSIVE 0x40
-#define PRESENT_INTERVAL_IMMEDIATE 0x80000000
 
 #define PP(pp, off) (*(DWORD*)((BYTE*)(pp) + (off)))
 
@@ -41,7 +39,7 @@ void video_setup(void* pp)
 	PP(pp, PP_HEIGHT) = 720;
 	PP(pp, PP_MULTISAMPLE) = 0;
 	PP(pp, PP_REFRESH) = 0;
-	PP(pp, PP_INTERVAL) = PRESENT_INTERVAL_IMMEDIATE;
+	/* Preserve the retail presentation interval of one refresh. */
 }
 
 // Replaces the device creation call in the D3D setup (0002ce6f). Device

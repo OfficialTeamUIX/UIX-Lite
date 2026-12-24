@@ -9,6 +9,7 @@
 #include "dash5960.h"
 
 #define MAX_SLICES 8
+#define MAX_IMAGE_PATH 260
 
 typedef struct ATTACH_CERBIOS
 {
@@ -44,6 +45,104 @@ static BOOL ends_with(const char* s, int n, const char* ext)
 	return 1;
 }
 
+// Repackinator uses .1, .2, ...; DVD2Xbox uses .part 00, .part 01, ... .
+// Keep the original extension and directory when constructing sibling paths.
+static int part_position(const char* path, int* width)
+{
+	int end = 0;
+	while (path[end]) end++;
+	int dot = end - 4;
+	*width = 0;
+	if (dot >= 2 && path[dot - 2] == '.' && path[dot - 1] >= '1' && path[dot - 1] <= '9')
+	{
+		*width = 1;
+		return dot - 1;
+	}
+	if (dot >= 8 && path[dot - 2] >= '0' && path[dot - 2] <= '9'
+		&& path[dot - 1] >= '0' && path[dot - 1] <= '9')
+	{
+		const char* suffix = ".part ";
+		int i = 0;
+		while (suffix[i] && lower(path[dot - 8 + i]) == suffix[i]) i++;
+		if (!suffix[i])
+		{
+			*width = 2;
+			return dot - 2;
+		}
+	}
+	return 0;
+}
+
+static HANDLE open_image_file(const char* path, int* missing)
+{
+	*missing = 0;
+	if (path[0] == '\\')
+	{
+		ANSI_STRING name;
+		IO_STATUS_BLOCK io;
+		HANDLE h;
+		RtlInitAnsiString(&name, path);
+		OBJECT_ATTRIBUTES oa = { 0, &name, 0x40 };
+		int status = NtOpenFile(&h, 0x80100000, &oa, &io, FILE_SHARE_READ, 0x60);
+		if (status >= 0) return h;
+		*missing = status == (int)0xc0000034 || status == (int)0xc000003a || status == (int)0xc000000f;
+		return INVALID_HANDLE_VALUE;
+	}
+	HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+	if (h == INVALID_HANDLE_VALUE)
+	{
+		DWORD error = GetLastError();
+		*missing = error == 2 || error == 3;
+	}
+	return h;
+}
+
+typedef struct IMAGE_PARTS
+{
+	int Count;
+	char Path[MAX_SLICES][MAX_IMAGE_PATH];
+} IMAGE_PARTS;
+
+static int find_image_parts(const char* path, IMAGE_PARTS* parts)
+{
+	int width;
+	int at = part_position(path, &width);
+	int requested = 0;
+	if (width == 1) requested = path[at] - '1';
+	if (width == 2) requested = (path[at] - '0') * 10 + path[at + 1] - '0';
+	parts->Count = 0;
+	if (requested >= MAX_SLICES) return 0;
+	int gap = 0;
+	// Probe the supported range plus one extra slice to reject oversized sets.
+	for (int i = 0; i < (width ? MAX_SLICES + 1 : 1); i++)
+	{
+		char candidate[MAX_IMAGE_PATH];
+		int n = 0;
+		for (; path[n]; n++) candidate[n] = path[n];
+		candidate[n] = 0;
+		if (width == 1) candidate[at] = '1' + i;
+		if (width == 2)
+		{
+			candidate[at] = '0' + i / 10;
+			candidate[at + 1] = '0' + i % 10;
+		}
+		int missing;
+		HANDLE h = open_image_file(candidate, &missing);
+		if (h == INVALID_HANDLE_VALUE)
+		{
+			if (!missing || !i) return 0;
+			gap = 1;
+			continue;
+		}
+		CloseHandle(h);
+		if (gap || i == MAX_SLICES) return 0;
+		for (int j = 0; j <= n; j++) parts->Path[i][j] = candidate[j];
+		parts->Count++;
+	}
+	return requested < parts->Count;
+}
+
 static int open_virtual_drive(HANDLE* h)
 {
 	ANSI_STRING dev;
@@ -68,6 +167,8 @@ static int detach_cerbios(void)
 
 static int attach_cerbios(const char* path, BOOL cci)
 {
+	IMAGE_PARTS parts;
+	if (!find_image_parts(path, &parts)) return 0;
 	void* mem = 0;
 	DWORD size = 0x10000;
 	if (NtAllocateVirtualMemory(&mem, 0, &size, 0x1000 /* MEM_COMMIT */, 4 /* PAGE_READWRITE */) < 0)
@@ -75,7 +176,7 @@ static int attach_cerbios(const char* path, BOOL cci)
 
 	ATTACH_CERBIOS* asd = (ATTACH_CERBIOS*)mem;
 	char* str = (char*)(asd + 1);
-	asd->SliceCount = 1;
+	asd->SliceCount = (BYTE)parts.Count;
 	asd->DeviceType = cci ? 'd' : 'D';
 
 	const char* mount = "\\Device\\CdRom0";
@@ -87,11 +188,14 @@ static int attach_cerbios(const char* path, BOOL cci)
 	asd->MountPoint.MaximumLength = asd->MountPoint.Length + 1;
 	str += n + 1;
 
-	for (n = 0; path[n]; n++)
-		str[n] = path[n];
-	str[n] = 0;
-	RtlInitAnsiString(&asd->SliceFile[0], str);
-	asd->SliceFile[0].MaximumLength = asd->SliceFile[0].Length + 1;
+	for (int i = 0; i < parts.Count; i++)
+	{
+		for (n = 0; parts.Path[i][n]; n++) str[n] = parts.Path[i][n];
+		str[n] = 0;
+		RtlInitAnsiString(&asd->SliceFile[i], str);
+		asd->SliceFile[i].MaximumLength = asd->SliceFile[i].Length + 1;
+		str += n + 1;
+	}
 
 	IO_STATUS_BLOCK io;
 	HANDLE h;
@@ -126,8 +230,13 @@ static int attach_cerbios(const char* path, BOOL cci)
 static int get_image_path(const WCHAR* szPath, char* path, int cap, BOOL* cci)
 {
 	int n = 0;
-	for (; szPath && szPath[n] && n < cap - 1; n++)
+	if (!szPath || !*szPath) return 0;
+	for (; n < cap - 1 && szPath[n]; n++)
+	{
+		if (szPath[n] > 255) return 0;
 		path[n] = (char)szPath[n];
+	}
+	if (szPath[n]) return 0;
 	path[n] = 0;
 	*cci = ends_with(path, n, ".cci");
 	return *cci || ends_with(path, n, ".iso");
@@ -156,13 +265,25 @@ void disc_image_detach_on_dashboard_start(void)
 		detach_cerbios();
 }
 
-typedef struct IMAGE_READER
+typedef struct IMAGE_SLICE
 {
 	HANDLE File;
-	BOOL Cci;
 	unsigned long long UncompressedSize;
 	unsigned long long IndexOffset;
+} IMAGE_SLICE;
+
+typedef struct IMAGE_READER
+{
+	IMAGE_SLICE Slice[MAX_SLICES];
+	int Count;
+	BOOL Cci;
 } IMAGE_READER;
+
+static void close_image(IMAGE_READER* image)
+{
+	for (int i = 0; i < image->Count; i++) CloseHandle(image->Slice[i].File);
+	image->Count = 0;
+}
 
 static int read_file_at(HANDLE h, unsigned long long off, void* data, DWORD size)
 {
@@ -239,28 +360,41 @@ static int lz4_decode_sector(const BYTE* src, DWORD srcSize, BYTE* dst)
 
 static int open_image(IMAGE_READER* image, const char* path, BOOL cci)
 {
-	image->File = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0,
-		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+	IMAGE_PARTS parts;
 	image->Cci = cci;
-	image->UncompressedSize = 0;
-	image->IndexOffset = 0;
-	if (image->File == INVALID_HANDLE_VALUE)
-		return 0;
-	if (!cci)
-		return 1;
-	BYTE header[32];
-	if (!read_file_at(image->File, 0, header, sizeof(header))
-		|| *(DWORD*)(header + 0) != 0x4d494343
-		|| *(DWORD*)(header + 4) != 32
-		|| *(DWORD*)(header + 24) != 2048
-		|| header[28] != 1 || header[29] != 2)
-		return 0;
-	image->UncompressedSize = read_u64(header + 8);
-	image->IndexOffset = read_u64(header + 16);
-	return image->UncompressedSize >= 2048 && !(image->UncompressedSize & 2047);
+	if (!find_image_parts(path, &parts)) return 0;
+	for (int i = 0; i < parts.Count; i++)
+	{
+		IMAGE_SLICE* slice = &image->Slice[i];
+		int missing;
+		slice->File = open_image_file(parts.Path[i], &missing);
+		if (slice->File == INVALID_HANDLE_VALUE) return 0;
+		image->Count++;
+		slice->IndexOffset = 0;
+		if (!cci)
+		{
+			DWORD high = 0;
+			DWORD low = GetFileSize(slice->File, &high);
+			if (low == 0xffffffff && GetLastError() != 0) return 0;
+			slice->UncompressedSize = ((unsigned long long)high << 32) | low;
+		}
+		else
+		{
+			BYTE header[32];
+			if (!read_file_at(slice->File, 0, header, sizeof(header))
+				|| *(DWORD*)(header + 0) != 0x4d494343
+				|| *(DWORD*)(header + 4) != 32
+				|| *(DWORD*)(header + 24) != 2048
+				|| header[28] != 1 || header[29] != 2) return 0;
+			slice->UncompressedSize = read_u64(header + 8);
+			slice->IndexOffset = read_u64(header + 16);
+		}
+		if (!slice->UncompressedSize || (cci && (slice->UncompressedSize & 2047))) return 0;
+	}
+	return 1;
 }
 
-static int read_cci_sector(IMAGE_READER* image, DWORD sector, BYTE* out)
+static int read_cci_sector(IMAGE_SLICE* image, DWORD sector, BYTE* out)
 {
 	if ((unsigned long long)sector >= image->UncompressedSize / 2048)
 		return 0;
@@ -295,28 +429,36 @@ static int read_image_at(IMAGE_READER* image, DWORD sector, DWORD within,
 	                     void* data, DWORD size)
 {
 	unsigned long long absolute = (unsigned long long)sector * 2048 + within;
-	if (!image->Cci)
-		return read_file_at(image->File, absolute, data, size);
-	if (absolute > image->UncompressedSize
-		|| size > image->UncompressedSize - absolute)
-		return 0;
 	BYTE block[2048];
 	BYTE* dst = (BYTE*)data;
-	while (size)
+	for (int i = 0; i < image->Count && size; i++)
 	{
-		DWORD blockNumber = (DWORD)(absolute / 2048);
-		DWORD blockOffset = (DWORD)(absolute & 2047);
-		DWORD take = 2048 - blockOffset;
-		if (take > size) take = size;
-		if (!read_cci_sector(image, blockNumber, block))
-			return 0;
-		for (DWORD i = 0; i < take; i++)
-			dst[i] = block[blockOffset + i];
-		dst += take;
-		absolute += take;
-		size -= take;
+		IMAGE_SLICE* slice = &image->Slice[i];
+		if (absolute >= slice->UncompressedSize)
+		{
+			absolute -= slice->UncompressedSize;
+			continue;
+		}
+		while (size && absolute < slice->UncompressedSize)
+		{
+			unsigned long long available = slice->UncompressedSize - absolute;
+			DWORD take = available < size ? (DWORD)available : size;
+			if (image->Cci)
+			{
+				DWORD offset = (DWORD)(absolute & 2047);
+				if (take > 2048 - offset) take = 2048 - offset;
+				if (!read_cci_sector(slice, (DWORD)(absolute >> 11), block)) return 0;
+				for (DWORD j = 0; j < take; j++) dst[j] = block[offset + j];
+			}
+			else if (!read_file_at(slice->File, absolute, dst, take)) return 0;
+			dst += take;
+			absolute += take;
+			size -= take;
+		}
+		if (!size) return 1;
+		absolute -= slice->UncompressedSize;
 	}
-	return 1;
+	return size == 0;
 }
 
 static int ascii_ieq_n(const BYTE* a, int n, const char* b)
@@ -386,7 +528,7 @@ static int open_disc_xbe(IMAGE_READER* image, const WCHAR* szPath,
 {
 	char path[260];
 	BOOL cci;
-	image->File = INVALID_HANDLE_VALUE;
+	image->Count = 0;
 	if (!get_image_path(szPath, path, sizeof(path), &cci)
 		|| !open_image(image, path, cci))
 		return 0;
@@ -401,7 +543,7 @@ void* THISCALL Config_GetDiscImageTitleID(void* pThis, const WCHAR* szPath)
 	WCHAR out[9];
 	out[0] = 0;
 	IMAGE_READER image;
-	image.File = INVALID_HANDLE_VALUE;
+	image.Count = 0;
 	DWORD xbeSector, xbeSize;
 	BYTE hdr[0x1000];
 	if (open_disc_xbe(&image, szPath, &xbeSector, &xbeSize)
@@ -421,8 +563,7 @@ void* THISCALL Config_GetDiscImageTitleID(void* pThis, const WCHAR* szPath)
 			out[8] = 0;
 		}
 	}
-	if (image.File != INVALID_HANDLE_VALUE)
-		CloseHandle(image.File);
+	close_image(&image);
 	return make_strobj(out);
 }
 
@@ -434,7 +575,7 @@ void* THISCALL Config_GetDiscImageTitleName(void* pThis, const WCHAR* szPath)
 	WCHAR out[41];
 	out[0] = 0;
 	IMAGE_READER image;
-	image.File = INVALID_HANDLE_VALUE;
+	image.Count = 0;
 	DWORD xbeSector, xbeSize;
 	BYTE hdr[0x1000];
 	if (open_disc_xbe(&image, szPath, &xbeSector, &xbeSize)
@@ -454,8 +595,7 @@ void* THISCALL Config_GetDiscImageTitleName(void* pThis, const WCHAR* szPath)
 			out[i] = 0;
 		}
 	}
-	if (image.File != INVALID_HANDLE_VALUE)
-		CloseHandle(image.File);
+	close_image(&image);
 	return make_strobj(out);
 }
 
@@ -533,7 +673,7 @@ void* THISCALL Config_ExportDiscImageTitleImage(void* pThis, void** args, int co
 	if (!disc_two_strings(args, count, &wimage, &wdestination))
 		return disc_bool_object(0);
 	IMAGE_READER image;
-	image.File = INVALID_HANDLE_VALUE;
+	image.Count = 0;
 	DWORD xbeSector, xbeSize;
 	DWORD rawOffset = 0, rawSize = 0;
 	DWORD headerSize = 0;
@@ -591,7 +731,7 @@ void* THISCALL Config_ExportDiscImageTitleImage(void* pThis, void** args, int co
 			crt_fclose(out);
 		}
 	}
-	if (image.File != INVALID_HANDLE_VALUE) CloseHandle(image.File);
+	close_image(&image);
 	if (!ok && outputStarted) DeleteFileA(destination);
 	return disc_bool_object(ok);
 }

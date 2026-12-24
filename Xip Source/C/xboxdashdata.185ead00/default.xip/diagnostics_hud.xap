@@ -1,0 +1,60 @@
+DEF theDiagnostics Diagnostics
+{
+    children
+    [
+        DEF theDiagnosticsLabelLayout Transform
+        {
+            translation -295 202 0
+            scale 8 8 8
+            children
+            [
+                Shape
+                {
+                    appearance MaxMaterial { name "NavType" }
+                    geometry DEF theDiagnosticsLabels Text
+                    {
+                        font "Body"
+                        justify "left"
+                        translate false
+                        text "RAM"
+                    }
+                }
+            ]
+        }
+        DEF theDiagnosticsValueLayout Transform
+        {
+            translation -262 202 0
+            scale 8 8 8
+            children
+            [
+                Shape
+                {
+                    appearance MaxMaterial { name "white" }
+                    geometry DEF theDiagnosticsValues Text
+                    {
+                        font "Body"
+                        justify "left"
+                        translate false
+                        text "N/A"
+                    }
+                }
+            ]
+        }
+    ]
+    behavior
+    {
+        sleep 1;
+        theDiagnosticsLabels.text = "RAM\nCPU\nGPU\nFPS\nFrame\nNet";
+        var cpu = theDiagnostics.GetCPUPercent();
+        var cpuText = "N/A";
+        if(cpu >= 0) cpuText = cpu + " %";
+        var freeRam = theDiagnostics.GetFreeRamMB();
+        var totalRam = theDiagnostics.GetTotalRamMB();
+        var ramText = "N/A";
+        if(freeRam >= 0 & totalRam > 0) ramText = freeRam + " / " + totalRam + " MB free";
+        var gpu = theDiagnostics.GetGPUPercent();
+        var gpuText = "N/A";
+        if(gpu >= 0) gpuText = gpu + " %";
+        theDiagnosticsValues.text = ramText + "\n" + cpuText + "\n" + gpuText + "\n" + theDiagnostics.GetFPS() + " fps\n" + theDiagnostics.GetAverageFrameTimeMs() + " ms, worst " + theDiagnostics.GetPeakFrameTimeMs() + " ms\n" + theDiagnostics.GetNetworkRxKBps() + " KiB/s, up " + theDiagnostics.GetNetworkTxKBps() + " KiB/s";
+    }
+}

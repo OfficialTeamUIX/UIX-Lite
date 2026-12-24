@@ -14,7 +14,7 @@ never modified. The patches are:
   config      file, title-information, and network-address XAP helpers
 
 The standard features are applied unless you pick with --only or --skip.
-Use --enable diagnostics to register the experimental Diagnostics XAP node.
+The default patch registers the Diagnostics XAP node.
 
   python3 patch.py xboxdash.xbe xboxdash_uixlite.xbe
   python3 patch.py --skip video720,dvdregion xboxdash.xbe out.xbe
@@ -34,7 +34,7 @@ RETAIL_SHA1 = "4d8d6b1d3f7ace05cbaf03565382b0e6e40c706c"
 
 FEATURES = ["drives", "video720", "xipsig", "dvdregion", "ram128", "skins", "discimages", "config", "ftp"]
 FEATURES.append("diagnostics")
-DEFAULT_FEATURES = set(FEATURES) - {"diagnostics"}
+DEFAULT_FEATURES = set(FEATURES)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE_VA = 0x001FE000         # link address in link.ld
@@ -48,6 +48,8 @@ FEATURE_BITS = {"drives": 0x1, "ftp": 0x2, "config": 0x4, "skins": 0x8, "discima
 # 5-byte call / jmp redirects into the patch code:
 # (address, retail bytes, symbol, opcode, features that need it)
 HOOKS = [
+    (0x136D7E, "f7c1000001", "patch_net_receive", 0xE9, {"diagnostics"}),
+    (0x136F36, "6a01508bce", "patch_net_transmit", 0xE9, {"diagnostics"}),
     (0x00037667, "c686b40100", "patch_diagnostics_xap_error", 0xE9, {"diagnostics"}),
     (0x0002DBA8, "e833f5ffff", "patch_diagnostics_frame", 0xE8, {"diagnostics"}),
     (0x0002D830, "e8eb040000", "patch_drive_init",          0xE8, {"skins", "config", "ftp", "diagnostics"}),

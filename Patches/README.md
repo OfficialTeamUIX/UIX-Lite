@@ -36,14 +36,15 @@ In VisualXIP, select features in the feature list. On the command line, use
 | Feature | What it does |
 |---|---|
 | `drives` | Maps the CD-ROM internally as `B:` (displayed as `D:` only with media present), HDD0 cache partitions 3/4/5 as `S:`/`V:`/`W:` (displayed as `X:`/`Y:`/`Z:`), partitions 6/7 as `N:`/`O:`, and a second hard drive's partitions 6/7/1 as `P:`/`Q:`/`R:`; a boot worker warms the extended-partition subsystem |
-| `video720` | 1280x720 progressive on an HDTV pack when 720p and widescreen are enabled (NTSC) |
+| `video720` | 1280x720 progressive on an HDTV pack when 720p and widescreen are enabled (NTSC), with presentation synchronized to the display mode |
 | `xipsig` | Loads modified XIPs by skipping the signature and digest checks. UIX Lite's XIPs need this |
 | `dvdregion` | Plays DVDs from any region |
 | `ram128` | Clears the XBE `Limit64Megabytes` initialization flag, allowing a RAM-upgraded Xbox or emulator to expose memory above 64 MB |
 | `skins` | Theseus-style skins from `T:\UIXLite\Skins\<Name>\`, switchable live from Settings > Skins |
-| `discimages` | Title folders with `default.iso` or `default.cci` show in the Launcher and boot (Cerbios) |
+| `discimages` | Title folders with ISO or CCI images, including supported split images, show in the Launcher and boot (Cerbios) |
 | `config` | File operations, title information, cache management, networking, Discord relay, time synchronization, and signed update checks exposed to XAP |
 | `ftp` | FTP file server on port 21 for pushing files to the console over the LAN |
+| `diagnostics` | Registers the Diagnostics XAP node and its performance counters |
 
 Each skin's settings may be stored as either
 `T:\UIXLite\Skins\<Name>\<Name>.ini` or the legacy Theseus
@@ -56,6 +57,20 @@ provide compatible alias names. Mesh eligibility remains separately limited.
 ```
 python3 patch.py --skip video720 xboxdash.xbe xboxdash_uixlite.xbe
 ```
+
+### Diagnostics HUD
+
+The default patch includes the Diagnostics node. The overlay is off by default.
+To show it, add the following to `E:\TDATA\fffe0000\UIXLite\config.ini`
+and reload the dashboard:
+
+```ini
+[Diagnostics]
+Enabled=true
+```
+
+It shows guest CPU utilization, draw rate, average and worst draw intervals,
+and Ethernet receive and transmit rates. GPU utilization displays `N/A`.
 
 ### FTP
 
@@ -74,6 +89,7 @@ Enabled=1      ; 0/false/no/off disables the server
 User=xbox      ; login name
 Pass=xbox      ; password
 Port=21        ; listen port
+MaxConnections=4 ; simultaneous client sessions (1-16)
 ```
 
 The dashboard's LAN IP is available to skins as `theConfig.GetIPAddress()`
@@ -109,7 +125,11 @@ directory creation/removal, deletion, and file or directory rename through
 the standard `RNFR`/`RNTO` command pair. Active-mode targets are restricted to
 RFC 1918 private networks (`10/8`, `172.16/12`, and `192.168/16`) to prevent
 public FTP bounce targets. Both active and passive data sockets use a tested
-32 KiB receive buffer. `REST` resume offsets are supported through
+32 KiB receive buffer. Multiple client sessions can transfer different files
+concurrently. The default limit is four control sessions (including directory
+browsing), configurable with `MaxConnections`. A conflicting upload returns
+`450 File busy`; all active reservations are released when the operation ends.
+`REST` resume offsets are supported through
 `4,294,967,294`, including offsets above 2 GiB; invalid, overflowing, missing-
 file, and beyond-end offsets are rejected without modifying the destination.
 
@@ -191,6 +211,16 @@ Callable from XAP as `theConfig.<name>(...)`:
 | `GetUpdateCheckStatus()` | int | Read the worker state or the verified remote build date as a YYMMDD number |
 | `GetNetworkTimeStatus()` | int | Time state: 0 idle, 2 querying, 3 synchronized, or a negative diagnostic code |
 | `ExtendedPartitionsInitialized()` | int/bool | Returns 1 after the background extended-partition warm-up has completed |
+
+### Split disc images
+
+`LaunchDiscImage`, `GetDiscImageTitleID`, `GetDiscImageTitleName`, and
+`ExportDiscImageTitleImage` accept single ISO/CCI images and numbered sets of
+up to eight contiguous slices. Repackinator uses `Game.1.iso`, `Game.2.iso`
+(or `.cci`), while DVD2Xbox uses `Game.part 00.iso`, `Game.part 01.iso`.
+Pass the first slice's path. Slices retain the same base name and extension.
+The metadata reader reads across slice boundaries, including compressed CCI
+sectors. The Launcher discovers ISO and CCI filenames through XAP, selects the first eligible image alphabetically, and prefers `default.xbe` if present.
 
 ### Extended-partition initialization
 

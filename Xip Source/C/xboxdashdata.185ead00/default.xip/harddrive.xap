@@ -458,7 +458,8 @@ function LaunchItem(x,y)
 	}
 	
 	launchPath = PartitionLocations[StringToNumber(TitleLocation[1])] + RelativePath[StringToNumber(TitleLocation[2])] + "\\" + FolderName;
-	launchXbe = FindLaunchFile(launchPath);
+	var FolderPath = DriveLocations[StringToNumber(TitleLocation[1])] + RelativePath[StringToNumber(TitleLocation[2])] + "\\" + FolderName;
+	launchXbe = FindLaunchFile(FolderPath);
 	
 	if(launchXbe != "") 
 	{  //We,ve found the title so fade the Launcher, update the RecentTitles , and goto theLaunchGameLevel

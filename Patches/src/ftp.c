@@ -28,6 +28,8 @@
 #define RESP_MAX       640
 #define STDIO_SEEK_CUR 1
 #define MAX_REST_OFFSET 0xfffffffeu
+#define MAX_CONNECTIONS 16
+#define DEFAULT_CONNECTIONS 4
 
 // Drives shown as UIX Lite's scene letters, not the raw system letters, so the
 // FTP tree matches what the dashboard's file browser shows. Same mapping as
@@ -85,6 +87,14 @@ typedef struct Conn
 static char g_user[32] = "xbox";
 static char g_pass[32] = "xbox";
 static WORD g_port = CMD_PORT;
+static DWORD g_max_connections = DEFAULT_CONNECTIONS;
+static DWORD g_connections;
+static DWORD g_next_passive_port;
+static DWORD g_upload_lock;
+
+// These paths refer to the owning command thread's stack until it releases
+// its reservation. Both destination and temporary name are protected.
+static struct { const char* destination; const char* temporary; } g_uploads[MAX_CONNECTIONS];
 static int load_config(void);
 
 static void copy_str(char* dst, const char* src, int cap)
@@ -140,6 +150,49 @@ static int ieq(const char* a, const char* b)
 		if (ca != cb) return 0;
 		if (!ca) return 1;
 	}
+}
+
+static void lock_uploads(void)
+{
+	while (__atomic_exchange_n(&g_upload_lock, 1, __ATOMIC_ACQUIRE))
+		SleepEx(1, 0);
+}
+
+static int reserve_upload(const char* destination, const char* temporary)
+{
+	int slot = -1;
+	lock_uploads();
+	for (int i = 0; i < MAX_CONNECTIONS; i++)
+	{
+		const char* active = g_uploads[i].destination;
+		const char* temp = g_uploads[i].temporary;
+		if (!active)
+		{
+			if (slot < 0) slot = i;
+			continue;
+		}
+		if (ieq(active, destination) || (temp && ieq(temp, destination))
+			|| (temporary && (ieq(active, temporary) || (temp && ieq(temp, temporary)))))
+		{
+			slot = -1;
+			break;
+		}
+	}
+	if (slot >= 0)
+	{
+		g_uploads[slot].destination = destination;
+		g_uploads[slot].temporary = temporary;
+	}
+	__atomic_store_n(&g_upload_lock, 0, __ATOMIC_RELEASE);
+	return slot;
+}
+
+static void release_upload(int slot)
+{
+	lock_uploads();
+	g_uploads[slot].destination = 0;
+	g_uploads[slot].temporary = 0;
+	__atomic_store_n(&g_upload_lock, 0, __ATOMIC_RELEASE);
 }
 
 static char* put_uint(char* p, DWORD v)
@@ -643,19 +696,9 @@ static int seek_stdio(void* file, DWORD offset)
 	return crt_fseek(file, (long)(offset - step), STDIO_SEEK_CUR) == 0;
 }
 
-static void cmd_stor(Conn* c, const char* arg, int append)
+static void store_file(Conn* c, const char* real, const char* temp, int append,
+                       DWORD restart, int hasRestart)
 {
-	char virt[PATH_MAX], real[PATH_MAX], temp[PATH_MAX];
-	DWORD restart = c->rest;
-	int hasRestart = c->hasRest;
-	c->rest = 0;
-	c->hasRest = 0;
-	resolve(c->cwd, arg, virt, sizeof(virt));
-	if (!map_real(virt, real, sizeof(real)))
-	{
-		reply(c->cmd, "550 No such path.\r\n");
-		return;
-	}
 	if (hasRestart)
 	{
 		HANDLE existing = CreateFileA(real, GENERIC_READ, FILE_SHARE_READ, 0,
@@ -685,14 +728,8 @@ static void cmd_stor(Conn* c, const char* arg, int append)
 		return;
 	}
 	const char* openPath = real;
-	if (!append && !hasRestart)
+	if (temp)
 	{
-		if (!upload_temp_path(real, temp, sizeof(temp)))
-		{
-			closesocket(data);
-			reply(c->cmd, "550 Path too long.\r\n");
-			return;
-		}
 		DeleteFileA(temp); // stale temporary from an interrupted older upload
 		openPath = temp;
 	}
@@ -702,6 +739,7 @@ static void cmd_stor(Conn* c, const char* arg, int append)
 	if (!f)
 	{
 		closesocket(data);
+		if (temp) DeleteFileA(temp);
 		reply(c->cmd, "550 Failed to create file.\r\n");
 		return;
 	}
@@ -712,6 +750,7 @@ static void cmd_stor(Conn* c, const char* arg, int append)
 	{
 		crt_fclose(f);
 		closesocket(data);
+		if (temp) DeleteFileA(temp);
 		reply(c->cmd, "451 File seek failed.\r\n");
 		return;
 	}
@@ -736,25 +775,57 @@ static void cmd_stor(Conn* c, const char* arg, int append)
 	}
 	if (buf) dash_free(buf);
 	closesocket(data);
-	crt_fclose(f);
-	if (!append && openPath == temp)
+	if (crt_fclose(f) != 0 && ok > 0) ok = -1;
+	if (temp)
 	{
-		if (ok && !MoveFileExA(temp, real, MOVEFILE_REPLACE_EXISTING))
+		if (ok > 0 && !MoveFileExA(temp, real, MOVEFILE_REPLACE_EXISTING))
 		{
 			// Some live dashboard files refuse replace-in-place. The complete
 			// temporary is already safe, so delete only at this final commit.
 			if (!DeleteFileA(real) || !MoveFileExA(temp, real, 0))
 				ok = 0;
 		}
-		if (!ok)
+		if (ok <= 0)
 			DeleteFileA(temp);
 	}
 	reply(c->cmd, ftp_stor_reply(ok));
 }
 
+static void cmd_stor(Conn* c, const char* arg, int append)
+{
+	char virt[PATH_MAX], real[PATH_MAX], temp[PATH_MAX];
+	DWORD restart = c->rest;
+	int hasRestart = c->hasRest;
+	c->rest = 0;
+	c->hasRest = 0;
+	resolve(c->cwd, arg, virt, sizeof(virt));
+	if (!map_real(virt, real, sizeof(real)))
+	{
+		reply(c->cmd, "550 No such path.\r\n");
+		return;
+	}
+	const char* temporary = 0;
+	if (!append && !hasRestart)
+	{
+		if (!upload_temp_path(real, temp, sizeof(temp)))
+		{
+			reply(c->cmd, "550 Path too long.\r\n");
+			return;
+		}
+		temporary = temp;
+	}
+	int slot = reserve_upload(real, temporary);
+	if (slot < 0)
+	{
+		reply(c->cmd, "450 File busy.\r\n");
+		return;
+	}
+	store_file(c, real, temporary, append, restart, hasRestart);
+	release_upload(slot);
+}
+
 static void cmd_pasv(Conn* c)
 {
-	static WORD next = PASV_LOW;
 	if (c->pasv != INVALID_SOCKET)
 		closesocket(c->pasv);
 	c->pasv = INVALID_SOCKET;
@@ -762,8 +833,8 @@ static void cmd_pasv(Conn* c)
 	WORD port = 0;
 	for (int tries = 0; tries < (PASV_HIGH - PASV_LOW + 1); tries++)
 	{
-		port = next++;
-		if (next > PASV_HIGH) next = PASV_LOW;
+		DWORD next = __atomic_fetch_add(&g_next_passive_port, 1, __ATOMIC_RELAXED);
+		port = (WORD)(PASV_LOW + next % (PASV_HIGH - PASV_LOW + 1));
 		c->pasv = make_listener(port, 1);
 		if (c->pasv != INVALID_SOCKET)
 			break;
@@ -1024,6 +1095,7 @@ static DWORD STDCALL conn_thread(void* param)
 	if (c.pasv != INVALID_SOCKET)
 		closesocket(c.pasv);
 	closesocket(c.cmd);
+	__atomic_fetch_sub(&g_connections, 1, __ATOMIC_RELEASE);
 	return 0;
 }
 
@@ -1053,9 +1125,20 @@ static DWORD STDCALL listen_thread(void* param)
 			SOCKET c = net_accept(ls);
 			if (c != INVALID_SOCKET)
 			{
+				if (__atomic_load_n(&g_connections, __ATOMIC_ACQUIRE) >= g_max_connections)
+				{
+					reply(c, "421 Too many connections.\r\n");
+					closesocket(c);
+					continue;
+				}
+				__atomic_fetch_add(&g_connections, 1, __ATOMIC_RELAXED);
 				HANDLE t = CreateThread(0, 0, (void*)conn_thread, (void*)(DWORD)c, 0, 0);
 				if (t) { SetThreadPriority(t, 2); CloseHandle(t); }
-				else closesocket(c);
+				else
+				{
+					__atomic_fetch_sub(&g_connections, 1, __ATOMIC_RELEASE);
+					closesocket(c);
+				}
 			}
 		}
 		else
@@ -1083,6 +1166,10 @@ static int load_config(void)
 		for (const char* q = v; *q >= '0' && *q <= '9'; q++) p = p * 10 + (*q - '0');
 		if (p > 0 && p < 65536) g_port = (WORD)p;
 	}
+	ini_value(cfg, "FTP", "MaxConnections", v, sizeof(v));
+	DWORD limit;
+	if (parse_rest_offset(v, &limit) && limit >= 1 && limit <= MAX_CONNECTIONS)
+		g_max_connections = limit;
 	dash_free(cfg);
 	if (enabled[0] && (ieq(enabled, "0") || ieq(enabled, "false") ||
 	                   ieq(enabled, "no") || ieq(enabled, "off")))

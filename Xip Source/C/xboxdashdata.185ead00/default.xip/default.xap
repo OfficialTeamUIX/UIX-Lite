@@ -300,6 +300,12 @@ function ClosePopup()
 	}
 }
 
+DEF theDiagnosticsInline Inline
+{
+	visible false
+	url "diagnostics_hud.xap"
+}
+
 DEF theDVDPlayerInline Inline
 {
 	visible false
@@ -2432,7 +2438,7 @@ var CurrentGameBoardAltViewpoint;
 
 function initialize()
 {
-	sBuildDate = "261218"; //Date of commit YYMMDD
+	sBuildDate = "261223"; //Date of commit YYMMDD
 	sBuildChannel = "testing"             ;
 	bLaunchItem = false;
 	bExecuteFile = false;
@@ -2545,6 +2551,7 @@ function initialize()
 		}
 	}
 	EnsureConfigDefaults();
+	theDiagnosticsInline.visible = GetSavedBooleanValue("Diagnostics","Enabled");
 	thcorb = (GetSavedValue("default","MainOrbStyle") == "tHc");
 	bUseREZN8Menu = (GetSavedValue("default","MainOrbStyle") == "REZN8");
 	ShowInsignia = GetSavedBooleanValue("default","ShowInsignia");
@@ -3982,11 +3989,53 @@ function UnblockMemoryUnitEnumeration()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 function FindLaunchFile(sFolder)
 {
-	if(theConfig.NtFileExists(sFolder + "\\default.xbe")) return "default.xbe";
+	if(theConfig.FileExists(sFolder + "\\default.xbe")) return "default.xbe";
 	if(theConfig.DiscImagesSupported() == 0) return "";
-	if(theConfig.NtFileExists(sFolder + "\\default.iso")) return "default.iso";
-	if(theConfig.NtFileExists(sFolder + "\\default.cci")) return "default.cci";
-	return "";
+	return GetImageName(sFolder);
+}
+
+function GetImageName(sPath)
+{
+	if(sPath == "") return "";
+	var folder = new Folder;
+	folder.path = sPath;
+	var images = new Array(0);
+	var digits = "0123456789";
+	var count = folder.files.length();
+	for(var i = 0; i < count; i = i + 1)
+	{
+		var fileName = folder.files[i].name;
+		var fileType = folder.files[i].type;
+		var ext = fileType.toLowerCase();
+		if((ext == "iso") | (ext == "cci"))
+		{
+			var stem = fileName.toLowerCase();
+			var n = stem.length();
+			var firstPart = true;
+			if(n >= 2)
+			{
+				if(stem.charAt(n - 2) == ".")
+				{
+					if("23456789".indexOf(stem.charAt(n - 1)) >= 0) firstPart = false;
+				}
+			}
+			if(n >= 8)
+			{
+				if(stem.substr(n - 8,6) == ".part ")
+				{
+					if((digits.indexOf(stem.charAt(n - 2)) >= 0) &
+					   (digits.indexOf(stem.charAt(n - 1)) >= 0))
+					{
+						if(stem.substr(n - 2,2) != "00") firstPart = false;
+					}
+				}
+			}
+			if(firstPart) images[images.length] = fileName + "." + fileType;
+		}
+	}
+	if(images.length == 0) return "";
+	images = images.sort();
+	return images[0];
 }
 
 function IsDiscImage(sFile)
@@ -4018,8 +4067,8 @@ function FillMenuList(x) // search Y:\, C:\, N:\ and O:\ for a relative path's c
 				for(var cLoop = 0; cLoop < cSize; cLoop = cLoop + 1)
 				{
 					var FolderName = c.subFolders[cLoop].name;
-					launchPath = PartitionLocations[i] + RelativePath[ix] + "\\" + FolderName;
-					launchXbe = FindLaunchFile(launchPath);
+					var FolderPath = DriveLocations[i] + RelativePath[ix] + "\\" + FolderName;
+					launchXbe = FindLaunchFile(FolderPath);
 					if(launchXbe != "")
 					{
 						var TitleID;
