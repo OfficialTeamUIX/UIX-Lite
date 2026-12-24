@@ -17,3 +17,5 @@
 00210510 D patch_net_tx_packets
 00202950 T patch_start
 0020b980 T patch_texture_from_xip
+00240000 T patch_xip_registry
+00245400 T patch_xip_registry_guard

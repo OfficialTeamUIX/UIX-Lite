@@ -45,6 +45,7 @@ In VisualXIP, select features in the feature list. On the command line, use
 | `config` | File operations, title information, cache management, networking, Discord relay, time synchronization, and signed update checks exposed to XAP |
 | `ftp` | FTP file server on port 21 for pushing files to the console over the LAN |
 | `diagnostics` | Registers the Diagnostics XAP node and its performance counters |
+| `xipregistry` | Expands the XIP archive registry from 20 to 64 entries and checks capacity before registering a new archive |
 
 Each skin's settings may be stored as either
 `T:\UIXLite\Skins\<Name>\<Name>.ini` or the legacy Theseus

@@ -34,7 +34,17 @@ RETAIL_SHA1 = "4d8d6b1d3f7ace05cbaf03565382b0e6e40c706c"
 
 FEATURES = ["drives", "video720", "xipsig", "dvdregion", "ram128", "skins", "discimages", "config", "ftp"]
 FEATURES.append("diagnostics")
+FEATURES.append("xipregistry")
 DEFAULT_FEATURES = set(FEATURES)
+
+XIP_REGISTRY_BASE = 0x240000
+XIP_REGISTRY_REFERENCES = {
+    0x3D983: 0, 0x3D9B2: 0, 0x3D9EF: 0x28, 0x3D9F7: 0x128,
+    0x3D9FF: 0x11C, 0x3DA09: 0x3C, 0x3DA13: 0, 0x3DA20: 0,
+    0x3DAE8: 0x28, 0x3DB4E: 0x24, 0x3DB59: 0x18, 0x3DB71: 0x24,
+    0x3DBEA: 0x130, 0x3DBF8: 0x28, 0x3DC7C: 0, 0x3DC84: 0,
+    0x3E45E: 0x28, 0x3E590: 0x28, 0xCB7F2: 0, 0xCE60D: 0,
+}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE_VA = 0x001FE000         # link address in link.ld
@@ -48,6 +58,7 @@ FEATURE_BITS = {"drives": 0x1, "ftp": 0x2, "config": 0x4, "skins": 0x8, "discima
 # 5-byte call / jmp redirects into the patch code:
 # (address, retail bytes, symbol, opcode, features that need it)
 HOOKS = [
+    (0x3D9AB, "69c0500100", "patch_xip_registry_guard", 0xE9, {"xipregistry"}),
     (0x136D7E, "f7c1000001", "patch_net_receive", 0xE9, {"diagnostics"}),
     (0x136F36, "6a01508bce", "patch_net_transmit", 0xE9, {"diagnostics"}),
     (0x00037667, "c686b40100", "patch_diagnostics_xap_error", 0xE9, {"diagnostics"}),
@@ -147,6 +158,18 @@ INPLACE = [
         jbe  try
         nop x28                          ; all six failed: carry on as retail's success path"""),
 ]
+
+XIP_REGISTRY_EDITS = [
+    (address, struct.pack("<I", 0x1804E0 + field).hex(),
+     struct.pack("<I", XIP_REGISTRY_BASE + field).hex(), "xipregistry",
+     "relocate archive registry operand")
+    for address, field in XIP_REGISTRY_REFERENCES.items()
+] + [
+    (0xCB7EB, "14", "40", "xipregistry", "construct 64 archive entries"),
+    (0xCE606, "14", "40", "xipregistry", "destroy 64 archive entries"),
+    (0x3D9B0, "00", "90", "xipregistry", "pad archive registry hook"),
+]
+INPLACE.extend(XIP_REGISTRY_EDITS)
 
 # Raw XBE header edits: (file offset, retail bytes, new bytes, feature, what).
 # Initialization Flags is a DWORD at 0x124. Retail is 0x0000000c; clearing
@@ -263,6 +286,11 @@ def main():
         struct.pack_into("<I", buf, o, bits)
 
     x = Xbe(buf)
+    if "xipregistry" in want:
+        if syms.get("patch_xip_registry") != XIP_REGISTRY_BASE:
+            die("XIP registry is missing or at the wrong address")
+        if buf[x.file_offset(0x3D9B0)] != 0:
+            die("XIP registry insertion instruction tail mismatch")
     for va, orig, sym, op, _ in hooks:
         o = x.file_offset(va)
         if bytes(buf[o:o + 5]) != bytes.fromhex(orig):

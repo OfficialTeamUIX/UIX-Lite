@@ -19,5 +19,8 @@ SECTIONS
 		*ftp_tune.o(.bss*)
 		*ftp_tune.o(COMMON)
 	}
+	/* The standalone and VXP patchers both write these absolute operands. */
+	ASSERT(. <= 0x00240000, "payload overlaps fixed XIP registry")
+	.xip_registry 0x00240000 : { KEEP(*(.xip_registry)) }
 	/DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.llvm_addrsig) }
 }

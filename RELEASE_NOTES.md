@@ -62,6 +62,7 @@ from source with Python 3 or VisualXIP.
 | `discimages` | Finds and launches ISO and LZ4-compressed CCI images, including supported split images, through Cerbios |
 | `config` | Adds file, title metadata, cache, network, Discord relay, NTP, and disc-image functions to `theConfig` |
 | `ftp` | Runs the built-in FTP server after dashboard drive and network initialization |
+| `xipregistry` | Expands the XIP archive registry to 64 entries and prevents out-of-bounds registrations that could hang level loading |
 
 The dashboard patch features in the table are enabled by default. Select
 features with `--only` or `--skip` in `patch.py`, or in VisualXIP.
