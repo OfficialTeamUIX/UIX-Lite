@@ -66,7 +66,7 @@ function PlaybackModeChange()
 	}
 	else
 	{
-		theBackground.isBound = true;
+		theSkinBackground.isBound = true;
 		theDVDPlayer.visible = true;
 	}
 
@@ -425,7 +425,7 @@ function DoMenuCommand()
 
 		theDVDPlayer.autoStop = false;
 		theDVDPlayer.visible = false;
-		theBackground.isBound = true;
+		theSkinBackground.isBound = true;
 		OldVideoMode = theConfig.GetVideoMode();
 		OldMoviePCFlags = theConfig.GetMoviePCFlags();
 		HideMenu();
@@ -1144,7 +1144,7 @@ DEF theDVDLevel Level
 	function OnDeactivate()
 	{
 		theErrorText.text = "";
-		theBackground.isBound = true;
+		theSkinBackground.isBound = true;
 		theDVDPlayer.visible = false;
 		SetStatusText("");
 		EnableAmbientAudio();

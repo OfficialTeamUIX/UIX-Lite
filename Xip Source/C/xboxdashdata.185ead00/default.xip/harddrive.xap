@@ -988,7 +988,11 @@ DEF theLauncher Level
 	
 	function OnDeactivate()
 	{
-		theLauncher.children[0].children[0].theIconSelector.isActive = false;
+		if (theLauncher.children.length() > 0)
+		{
+			if (theLauncher.children[0].children.length() > 0)
+				theLauncher.children[0].children[0].theIconSelector.isActive = false;
+		}
 	}
 }
 

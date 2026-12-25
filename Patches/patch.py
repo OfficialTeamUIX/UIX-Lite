@@ -14,7 +14,8 @@ never modified. The patches are:
   config      file, title-information, and network-address XAP helpers
 
 The standard features are applied unless you pick with --only or --skip.
-The default patch registers the Diagnostics XAP node.
+The default patch registers the Diagnostics XAP node and enables native
+scene reclaim. Use --skip levelreclaim to disable scene reclaim.
 
   python3 patch.py xboxdash.xbe xboxdash_uixlite.xbe
   python3 patch.py --skip video720,dvdregion xboxdash.xbe out.xbe
@@ -35,6 +36,7 @@ RETAIL_SHA1 = "4d8d6b1d3f7ace05cbaf03565382b0e6e40c706c"
 FEATURES = ["drives", "video720", "xipsig", "dvdregion", "ram128", "skins", "discimages", "config", "ftp"]
 FEATURES.append("diagnostics")
 FEATURES.append("xipregistry")
+FEATURES.append("levelreclaim")
 DEFAULT_FEATURES = set(FEATURES)
 
 XIP_REGISTRY_BASE = 0x240000
@@ -254,6 +256,13 @@ def main():
     ap.add_argument("--enable", help="comma-separated features to enable")
     ap.add_argument("--only", help="comma-separated features to apply")
     ap.add_argument("--skip", help="comma-separated features to leave out")
+    ap.add_argument("--level-reclaim", action="store_true")
+    ap.add_argument("--test-ram-trace", action="store_true")
+    ap.add_argument("--idle-unload", action="store_true")
+    ap.add_argument("--idle-automatic", action="store_true")
+    ap.add_argument("--idle-worker-shutdown", action="store_true")
+    ap.add_argument("--idle-reusable-scripts", action="store_true")
+    ap.add_argument("--test-render-coverage", action="store_true")
     args = ap.parse_args()
 
     want = set(DEFAULT_FEATURES)
@@ -266,6 +275,18 @@ def main():
     bad = want - set(FEATURES)
     if bad:
         die(f"unknown feature(s) {', '.join(sorted(bad))}; pick from {', '.join(FEATURES)}")
+    reclaim_dependencies = {"diagnostics", "xipregistry"}
+    if "levelreclaim" in want and not reclaim_dependencies <= want:
+        explicit_features = (args.only or "").split(",") + (args.enable or "").split(",")
+        if "levelreclaim" in explicit_features:
+            die("levelreclaim requires diagnostics and xipregistry")
+        want.discard("levelreclaim")
+    if "levelreclaim" in want:
+        args.level_reclaim = True
+        args.idle_unload = True
+        args.idle_automatic = True
+        args.idle_worker_shutdown = True
+        args.idle_reusable_scripts = True
     if os.path.abspath(args.input) == os.path.abspath(args.output):
         die("write to a new file; the input is left alone")
 
@@ -297,6 +318,113 @@ def main():
             die(f"hook site {va:08x} doesn't hold the retail bytes")
         rel = (syms[sym] - (va + 5)) & 0xFFFFFFFF
         buf[o:o + 5] = bytes([op]) + struct.pack("<I", rel)
+
+    if args.idle_unload:
+        if not args.level_reclaim:
+            die("idle unload requires the level reclaim hooks")
+        va = 0x4E4D0
+        offset = x.file_offset(va)
+        if buf[offset:offset + 6] != bytes.fromhex("81ec0c020000"):
+            die("Inline load entry mismatch")
+        buf[offset:offset + 6] = b"\xe9" + struct.pack("<i", syms["patch_idle_inline_load"] - va - 5) + b"\x90"
+
+    if args.idle_automatic:
+        if not (args.idle_unload and args.idle_worker_shutdown and args.idle_reusable_scripts):
+            die("automatic idle reclaim requires the scene lifecycle hooks")
+        offset = x.file_offset(0x278C8)
+        if struct.unpack_from("<I", buf, offset)[0] != 0x4D340:
+            die("Inline property callback mismatch")
+        struct.pack_into("<I", buf, offset, syms["patch_idle_inline_property"])
+        struct.pack_into("<I", buf, x.file_offset(syms["patch_idle_automatic"]), 1)
+
+    if args.idle_reusable_scripts:
+        if not args.idle_unload:
+            die("reusable scripts require idle unloading")
+        va = 0x3DB76
+        offset = x.file_offset(va)
+        if buf[offset:offset + 7] != bytes.fromhex("c7048100000000"):
+            die("XIP script ownership transfer mismatch")
+        buf[offset:offset + 7] = b"\xe9" + struct.pack("<i", syms["patch_idle_script_transfer"] - va - 5) + b"\x90\x90"
+
+    if args.idle_worker_shutdown:
+        if not args.idle_unload:
+            die("worker shutdown requires the idle unload hooks")
+        offset = x.file_offset(0x4767C)
+        if buf[offset:offset + 2] != bytes.fromhex("7413"):
+            die("SavedGameGrid worker shutdown branch mismatch")
+        # Always request exit and wake the worker before the destructor joins it.
+        buf[offset:offset + 2] = b"\x90\x90"
+        va = 0x4768C
+        offset = x.file_offset(va)
+        if buf[offset:offset + 5] != b"\xe8" + struct.pack("<i", 0x6D4F0 - va - 5):
+            die("SavedGameGrid cancellation event call mismatch")
+        buf[offset:offset + 5] = b"\xe8" + struct.pack("<i", syms["patch_idle_grid_wake"] - va - 5)
+
+    if args.test_ram_trace:
+        text = x.sections()[0]
+        start, end = text["raw"], text["raw"] + text["rawsize"]
+        for slot, symbol in (
+            (0x1215C, "patch_ram_virtual"),
+            (0x120E0, "patch_ram_contiguous"),
+            (0x1218C, "patch_ram_contiguous_ex"),
+            (0x12088, "patch_ram_system"),
+            (0x121B8, "patch_ram_pool"),
+            (0x12004, "patch_ram_contiguous_free"),
+        ):
+            original = b"\xff\x15" + struct.pack("<I", slot)
+            offset = buf.find(original, start, end)
+            while offset >= 0:
+                va = text["va"] + offset - start
+                buf[offset:offset + 6] = b"\xe8" + struct.pack("<i", syms[symbol] - va - 5) + b"\x90"
+                offset = buf.find(original, offset + 6, end)
+        original = bytes.fromhex("ff2504200100")
+        offset = buf.find(original, start, end)
+        while offset >= 0:
+            va = text["va"] + offset - start
+            buf[offset:offset + 6] = b"\xe9" + struct.pack("<i", syms["patch_ram_contiguous_free"] - va - 5) + b"\x90"
+            offset = buf.find(original, offset + 6, end)
+        va = 0x3D130
+        offset = x.file_offset(va)
+        if buf[offset:offset + 5] != bytes.fromhex("a128c01700"):
+            die("retail allocation recovery site mismatch")
+        buf[offset:offset + 5] = b"\xe9" + struct.pack("<i", syms["patch_ram_oom"] - va - 5)
+
+    if args.test_render_coverage:
+        if not {"diagnostics", "xipregistry"} <= want:
+            die("render coverage test requires diagnostics and xipregistry")
+        for va, original, symbol in (
+            (0x5CE67, "8bcee87209ffff", "patch_coverage_level"),
+            (0x5A4CA, "8b455485c0", "patch_coverage_layer"),
+        ):
+            offset = x.file_offset(va)
+            expected = bytes.fromhex(original)
+            if buf[offset:offset + len(expected)] != expected:
+                die(f"render coverage site {va:#x} doesn't hold the retail bytes")
+            redirect = b"\xe9" + struct.pack("<i", syms[symbol] - va - 5)
+            buf[offset:offset + len(expected)] = redirect + bytes([0x90]) * (len(expected) - 5)
+
+    if args.level_reclaim:
+        if not {"diagnostics", "xipregistry"} <= want:
+            die("level reclaim requires diagnostics and xipregistry")
+        sites = (
+            (0x5D21A, "8b46608a883001000084c97505e96411feff", "patch_reclaim_deactivate", 0xE9),
+            (0x5CF01, "e88a14feff", "patch_reclaim_interrupted", 0xE8),
+            (0x5CF3A, "e85114feff", "patch_reclaim_interrupted", 0xE8),
+            (0x3E379, "8b57248b048a", "patch_reclaim_lookup", 0xE9),
+        )
+        for va, original, symbol, opcode in sites:
+            offset = x.file_offset(va)
+            expected = bytes.fromhex(original)
+            if buf[offset:offset + len(expected)] != expected:
+                die(f"level reclaim site {va:#x} doesn't hold the retail bytes")
+            redirect = bytes([opcode]) + struct.pack("<i", syms[symbol] - va - 5)
+            buf[offset:offset + len(expected)] = redirect + bytes([0x90]) * (len(expected) - 5)
+        va = 0x2DBA8
+        offset = x.file_offset(va)
+        expected = b"\xe8" + struct.pack("<i", syms["patch_diagnostics_frame"] - va - 5)
+        if buf[offset:offset + 5] != expected:
+            die("diagnostic draw hook does not match")
+        buf[offset:offset + 5] = b"\xe8" + struct.pack("<i", syms["patch_reclaim_frame"] - va - 5)
 
     for va, orig, new, feature, _ in INPLACE:
         if feature not in want:

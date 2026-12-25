@@ -47,6 +47,7 @@ DEF theREZN8Menu Level
 				
 				var c = theREZN8Menu.children[0].children[0];
 				c.theMainClock.visible = false;
+				c.audio_panel.visible = false;
 				c.theScreenOutput2.visible = bUseUnderlay;
 				c.MU_L3_panel_audiocontrols.SetScale(0.124700,0.124700,0.104700);
 				c.MU_L3_text_Title.SetScale(0.154700,0.154700,0.154700);
@@ -373,15 +374,22 @@ DEF theREZN8Menu Level
 	behavior
 	{
 		sleep 0.1;
-		var c = theREZN8Menu.children[0].children[0];
-		if (c.GM_L2_Arm01_03.visible & c.GM_L2_Arm01_03.moving == false & bHDMenuVisible0 == false) c.GM_L2_Arm01_03.visible = false;
+		if (theREZN8Menu.children.length() > 0)
+		{
+			if (theREZN8Menu.children[0].children.length() > 0)
+			{
+				var c = theREZN8Menu.children[0].children[0];
+				if (c.GM_L2_Arm01_03.visible & c.GM_L2_Arm01_03.moving == false & bHDMenuVisible0 == false) c.GM_L2_Arm01_03.visible = false;
+				if (c.audio_panel.visible & c.audio_panel.moving == false & InHDLevel2 == false) c.audio_panel.visible = false;
+			}
+		}
 	}
 	
 	function OnActivate()
 	{
-		UpdateOrbText();
 		CurrentViewpoint = theREZN8Viewpoint;
 		InMainLevel = true;
+		UpdateOrbText();
 	}
 	
 	function OnDeactivate()
@@ -447,6 +455,8 @@ function UpdateTheREZN8Menu()
 
 function UpdateOrbText()
 {
+	if (theREZN8Menu.children.length() == 0) return;
+	if (theREZN8Menu.children[0].children.length() == 0) return;
 	var c = theREZN8Menu.children[0].children[0];
 	c.theMemoryTitle_text.text = Button4Text;
 	c.theMusicTitle_text.text = Button2Text;
@@ -910,7 +920,6 @@ function exitREZN8HDlv1() //exits need redone
 	c.GM_L2_Arm01_03.fade = 1;
 	c.GM_L2_Arm01_03.SetRotation(1, 0, 0, -0.02618);
 	c.GM_L2_Arm01_03.SetTranslation(-265, -15, 0);
-	//c.audio_panel.visible = false;
 }
 
 function enterREZN8HDlv2()
@@ -919,6 +928,7 @@ function enterREZN8HDlv2()
 	InMainLevel = false;
 	bHDMenuVisible0 = false;
 	var c = theREZN8Menu.children[0].children[0];
+	c.audio_panel.visible = true;
 	theMemoryMonitor.curDevUnit = 8;
 	c.theIconSelector.curDevUnit = theMemoryMonitor.curDevUnit;
 	c.theIconSelector.isActive = true;
@@ -968,7 +978,6 @@ function exitREZN8HDlv2()
 	thePlayerPanelOut.Play();
 	var c = theREZN8Menu.children[0].children[0];
 	c.theIconSelector.isActive = false;
-	//c.audio_panel.visible = false;
 	InHDLevel2 = false;
 	c.audio_panel.SetRotation(-1, 0, 0, -3.246000);
 	c.audio_panel.SetTranslation(-10, 140, 0);

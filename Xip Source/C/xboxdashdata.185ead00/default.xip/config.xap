@@ -24,7 +24,7 @@ function initialize()
 	LV2Hold = 0;
 	inLV2 = false;
 	settChanged = false;
-	MaxCharacters = 28;
+	MaxCharacters = 40;
 	inQuickLaunchMenu = false;
 	inChangeTitleMenu = false;
 	AddKeyboardTitle = false;

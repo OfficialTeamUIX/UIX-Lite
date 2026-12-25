@@ -1331,9 +1331,15 @@ DEF theFilesMenu Level
 	function OnDeactivate()
 	{
 		theMemoryMonitor.enumerationOn = false;
-		var c = theFilesMenu.children[0].children[0];
-		c.theSavedGameGrid.isActive = false;
 		bSavedGameGridActivatePending = false;
+		if (theFilesMenu.children.length() > 0)
+		{
+			if (theFilesMenu.children[0].children.length() > 0)
+			{
+				var c = theFilesMenu.children[0].children[0];
+				c.theSavedGameGrid.isActive = false;
+			}
+		}
 	}
 
 	function OnArrival()

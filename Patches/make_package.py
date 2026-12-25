@@ -6,6 +6,8 @@ from __future__ import print_function
 import argparse
 import hashlib
 import os
+import re
+import struct
 import zipfile
 
 
@@ -21,7 +23,7 @@ def digest(path):
 
 
 def parse_symbols(path):
-    names = []
+    names = {}
     seen = set()
     with open(path, "r") as source:
         for number, line in enumerate(source, 1):
@@ -32,7 +34,7 @@ def parse_symbols(path):
             if name in seen:
                 raise ValueError("duplicate symbol %s on line %d" % (name, number))
             seen.add(name)
-            names.append(name)
+            names[name] = int(fields[0], 16)
     if not names:
         raise ValueError("the symbols file contains no symbols")
     return names
@@ -69,6 +71,15 @@ def main():
         if token not in manifest_text:
             raise ValueError("manifest template is missing " + token)
         manifest_text = manifest_text.replace(token, value)
+    def resolve_reference(match):
+        symbol, opcode, address = match.groups()
+        target = symbols[symbol]
+        if opcode is None:
+            return "0x%08x" % target if match.group(0).startswith("{va:") else struct.pack("<I", target).hex()
+        displacement = target - int(address, 16) - 5
+        return opcode + struct.pack("<i", displacement).hex()
+
+    manifest_text = re.sub(r"\{(?:va:|ptr:|rel:)(\w+)(?::([a-f0-9]{2}):([a-fA-F0-9]+))?\}", resolve_reference, manifest_text)
     manifest = manifest_text.replace("\r\n", "\n").encode("utf-8")
 
     output_dir = os.path.dirname(os.path.abspath(args.output))

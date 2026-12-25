@@ -2131,7 +2131,12 @@ DEF theMainMenu Level
 		sleep nTime;
 		nTime = 0.1;
 		if(bBackgroundMusicPending) TryStartBackgroundMusic();
-		var Moving = theMainMenu.children[0].children[0].theMainMenuLevel.moving;
+		var Moving = false;
+		if (theMainMenu.children.length() > 0)
+		{
+			if (theMainMenu.children[0].children.length() > 0)
+				Moving = theMainMenu.children[0].children[0].theMainMenuLevel.moving;
+		}
 
 		if(bNetworkReady == false & (theConfig.GetIPAddress() != "0.0.0.0") & bInfoPanelLoaded)
 		{
@@ -2438,7 +2443,7 @@ var CurrentGameBoardAltViewpoint;
 
 function initialize()
 {
-	sBuildDate = "261223"; //Date of commit YYMMDD
+	sBuildDate = "261225"; //Date of commit YYMMDD
 	sBuildChannel = "testing"             ;
 	bLaunchItem = false;
 	bExecuteFile = false;
