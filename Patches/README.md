@@ -25,6 +25,27 @@ XBE to a new file. The `.vxp` contains the payload, symbols, feature
 definitions, hooks, and in-place edits; it does not contain a patched Microsoft
 XBE.
 
+VisualXIP includes the official TeamUIX dashboard patches and XAP dictionary
+by default. To add custom
+definitions, choose **Tools > XAP Dictionary > Load from .vxp...**. VisualXIP
+remembers your selection. Use **Reload package** after replacing the file or
+**Use built-in dictionary** to restore the TeamUIX defaults.
+
+When adding a node or extending one, include a section for that node in
+`package-manifest.ini`. List the properties and functions available on a new
+node, including inherited members. For a retail node, list only the additions.
+VisualXIP merges these entries with its retail dictionary.
+
+```ini
+[xap.node.Diagnostics]
+visible=bool visible
+children=Node[] children
+GetFreeRamMB=int GetFreeRamMB()
+```
+
+The package builder also copies Config functions from `[xap.node.Config]`
+into `[xap.config]` for older editors.
+
 Both methods verify that the input is the retail 5960 XBE (MD5
 `08d3a6f99184679aa13008d6397bacce`), refuse anything else, and never modify
 the input file. Copy the newly patched output back to

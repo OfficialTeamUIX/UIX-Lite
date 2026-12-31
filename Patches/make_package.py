@@ -80,6 +80,12 @@ def main():
         return opcode + struct.pack("<i", displacement).hex()
 
     manifest_text = re.sub(r"\{(?:va:|ptr:|rel:)(\w+)(?::([a-f0-9]{2}):([a-fA-F0-9]+))?\}", resolve_reference, manifest_text)
+    # Mirror Config methods for older editors that only read [xap.config].
+    config = re.search(r"(?ims)^\[xap\.node\.Config\]\s*\n(.*?)(?=^\[|\Z)", manifest_text)
+    if config and not re.search(r"(?im)^\[xap\.config\]", manifest_text):
+        methods = [line for line in config.group(1).splitlines() if "=" in line and line.rstrip().endswith(")")]
+        if methods:
+            manifest_text += "\n[xap.config]\n" + "\n".join(methods) + "\n"
     manifest = manifest_text.replace("\r\n", "\n").encode("utf-8")
 
     output_dir = os.path.dirname(os.path.abspath(args.output))
